@@ -78,7 +78,7 @@ jobs:
             release: '1.14.0'
             groups: 'owa1'
           - owa: 'master'
-            branch: 'fix/pre-2.0.0-blockers'
+            branch: 'master'
             # 2.x refuses the 1.x keys: the bundle tag and app passwords
             groups: 'owa2'
     services:
@@ -143,7 +143,7 @@ jobs:
       run: composer install --no-interaction --no-progress
     - uses: ./.github/actions/owa-server
       with:
-        branch: fix/pre-2.0.0-blockers
+        branch: master
         app-passwords: 'true'
         domain: https://wp.test
         profiles: |
