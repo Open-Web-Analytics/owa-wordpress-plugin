@@ -74,7 +74,7 @@ Application passwords are sent only over https. To use an http OWA server, turn 
 
 == Screenshots ==
 
-1. Setup starts with the OWA server's URL.
+1. Setup starts with the OWA server's URL and Check.
 2. Settings for OWA 2.x.
 3. Network Admin > OWA: each site's Observation Profile and tracking switch.
 4. A site whose Observation Profile the network sets.
