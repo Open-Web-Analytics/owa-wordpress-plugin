@@ -856,7 +856,7 @@ class owaWp_plugin extends module {
 					'title'									=> 'Enable OWA',
 					'page_name'								=> 'owa-wordpress',
 					'section'								=> 'general',
-					'description'							=> 'Adds the OWA tracking tag to this website\'s public pages. Turning this off stops tracking and keeps the settings below.',
+					'description'							=> 'Adds the OWA tracking tag to this website\'s public pages.',
 					'label_for'								=> 'Enable OWA.',
 					'error_message'							=> 'You must select On or Off.'		
 				)				
