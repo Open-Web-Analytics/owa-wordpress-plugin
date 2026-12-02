@@ -251,9 +251,9 @@ class OwaV2Test extends TestCase {
 		}
 
 		$this->assertSame(
-			[ 'owaEndpoint', 'appPassword', 'siteId', 'enable', 'trackNamedUsers', 'excludeLoggedInUsers' ],
+			[ 'enable', 'owaEndpoint', 'appPassword', 'siteId', 'trackNamedUsers', 'excludeLoggedInUsers' ],
 			$shown,
-			'The endpoint first; click tracking and Domstreams are set on the Profile in OWA.'
+			'Enable first, then the endpoint; click tracking and Domstreams are set on the Profile in OWA.'
 		);
 	}
 

@@ -150,7 +150,7 @@ class RestTest extends TestCase {
 		], [] );
 
 		$this->assertSame( [], $errors );
-		$this->assertSame( [ 'owaEndpoint' => 'https://owa.example.com/', 'siteId' => 'OWA-9b62dc7ce78a6934', 'enable' => 0, 'trackNamedUsers' => 1 ], $out,
+		$this->assertSame( [ 'enable' => 0, 'owaEndpoint' => 'https://owa.example.com/', 'siteId' => 'OWA-9b62dc7ce78a6934', 'trackNamedUsers' => 1 ], $out,
 			'owaVersion is detected, never taken from the page.' );
 	}
 

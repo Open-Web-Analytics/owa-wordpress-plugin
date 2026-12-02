@@ -848,6 +848,20 @@ class owaWp_plugin extends module {
 		
 		$settings = array(
 		
+			'enable'				=> array(
+			
+				'default_value'							=> true,
+				'field'									=> array(
+					'type'									=> 'boolean',
+					'title'									=> 'Enable OWA ',
+					'page_name'								=> 'owa-wordpress',
+					'section'								=> 'general',
+					'description'							=> 'Enable OWA.',
+					'label_for'								=> 'Enable OWA.',
+					'error_message'							=> 'You must select On or Off.'		
+				)				
+			),
+			
 			'owaEndpoint'			=> array(
 			
 				'default_value'							=> '',
@@ -935,20 +949,6 @@ class owaWp_plugin extends module {
 				)				
 			),
 
-			
-			'enable'				=> array(
-			
-				'default_value'							=> true,
-				'field'									=> array(
-					'type'									=> 'boolean',
-					'title'									=> 'Enable OWA ',
-					'page_name'								=> 'owa-wordpress',
-					'section'								=> 'general',
-					'description'							=> 'Enable OWA.',
-					'label_for'								=> 'Enable OWA.',
-					'error_message'							=> 'You must select On or Off.'		
-				)				
-			),
 			
 			'trackClicks'				=> array(
 			
