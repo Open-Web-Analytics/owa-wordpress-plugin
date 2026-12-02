@@ -105,8 +105,8 @@ class PluginTest extends TestCase {
 
 		$plugin = $this->makePlugin( [ 'owaVersion' => '1' ] );
 
-		$this->assertSame( [ 'Enter your OWA Endpoint, API Key and Secret Auth Key to load the list of websites from OWA.' ], $plugin->setupNotices() );
-		$this->assertSame( [ 'Enter your OWA Endpoint and an Application Password to load the list of Observation Profiles from OWA.' ], $plugin->setupNotices( 2 ) );
+		$this->assertSame( [ 'Enter your OWA Server Endpoint, API Key and Secret Auth Key to load the list of websites from OWA.' ], $plugin->setupNotices() );
+		$this->assertSame( [ 'Enter your OWA Server Endpoint and an Application Password to load the list of Observation Profiles from OWA.' ], $plugin->setupNotices( 2 ) );
 	}
 
 	public function testChoosingAWebsiteIdIsAskedForOnceTheCredentialsAreIn(): void {
@@ -131,7 +131,7 @@ class PluginTest extends TestCase {
 		$plugin = $this->makePlugin( [ 'owaVersion' => '2', 'owaEndpoint' => 'https://owa.example.com/', 'appPassword' => 'owa_app_x', 'siteId' => 'abc123' ] );
 
 		$this->assertSame( [], $plugin->setupNotices() );
-		$this->assertSame( [ 'Enter your OWA Endpoint, API Key and Secret Auth Key to load the list of websites from OWA.' ], $plugin->setupNotices( 1 ) );
+		$this->assertSame( [ 'Enter your OWA Server Endpoint, API Key and Secret Auth Key to load the list of websites from OWA.' ], $plugin->setupNotices( 1 ) );
 	}
 
 	public function testTheSettingsScreenLeavesSetupNoticesToThePage(): void {
@@ -150,6 +150,6 @@ class PluginTest extends TestCase {
 		$dashboard = ob_get_clean();
 
 		$this->assertSame( '<div class="notice notice-error"><p>Broken.</p></div>', $settings );
-		$this->assertStringContainsString( 'Enter your OWA Endpoint, API Key and Secret Auth Key', $dashboard );
+		$this->assertStringContainsString( 'Enter your OWA Server Endpoint, API Key and Secret Auth Key', $dashboard );
 	}
 }

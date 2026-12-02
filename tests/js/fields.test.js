@@ -112,7 +112,7 @@ test( 'a field takes its 2.x wording only while 2.x is detected', () => {
 	const siteId = { title: 'Website ID', description: 'Pick a website.', v2: { title: 'Observation Profile', description: 'Pick a Profile.' } };
 	expect( fieldText( siteId, '1' ) ).toEqual( { title: 'Website ID', description: 'Pick a website.' } );
 	expect( fieldText( siteId, '2' ) ).toEqual( { title: 'Observation Profile', description: 'Pick a Profile.' } );
-	expect( fieldText( { title: 'OWA Endpoint', description: 'The URL.', v2: [] }, '2' ) ).toEqual( { title: 'OWA Endpoint', description: 'The URL.' } );
+	expect( fieldText( { title: 'OWA Server Endpoint', description: 'The URL.', v2: [] }, '2' ) ).toEqual( { title: 'OWA Server Endpoint', description: 'The URL.' } );
 } );
 
 test( 'the setup notices are the server\'s, and go while tracking is off', () => {

@@ -18,12 +18,12 @@ Adds the Open Web Analytics (OWA) tracking tag to your site's public pages. Requ
 
 = OWA 1.x and 2.x =
 
-The plugin detects which version the OWA server at the OWA Endpoint runs and shows only the settings for that version.
+The plugin detects which version the OWA server at the OWA Server Endpoint runs and shows only the settings for that version.
 
 * **1.x** authenticates with an OWA user's API key and the server's Secret Auth Key. Tracker options are set in WordPress.
 * **2.x (beta)** authenticates with an OWA application password and loads the Observation Profile's tracking bundle. Click tracking and Domstreams are set on the OWA server; the settings page links to them.
 
-To set up, enter the OWA Endpoint and click Check. That version's settings appear, and Save Changes appears once its credentials are entered. The version is checked again when the endpoint is saved, once a day when an administrator opens an admin page, and with Check again. When a 1.x server is upgraded to 2.x, the dashboard, Plugins screen and settings page ask for an application password. Tracking continues meanwhile.
+To set up, enter the OWA Server Endpoint and click Check. That version's settings appear, and Save Changes appears once its credentials are entered. The version is checked again when the endpoint is saved, once a day when an administrator opens an admin page, and with Check again. When a 1.x server is upgraded to 2.x, the dashboard, Plugins screen and settings page ask for an application password. Tracking continues meanwhile.
 
 = What is tracked =
 
@@ -48,7 +48,7 @@ A cached page keeps the tracking tag it was rendered with. When a site's tag cha
 
 1. Install and activate the plugin.
 2. Go to OWA > Settings.
-3. Enter your OWA server's URL as the OWA Endpoint and save. Saving checks that OWA answers there, stores the URL it answers at (after any redirect), and detects the OWA version. Without `https://` or `http://`, https is tried first, then http.
+3. Enter your OWA server's URL as the OWA Server Endpoint and click Check. Check finds OWA there, uses the URL it answers at (after any redirect), and detects the OWA version. Without `https://` or `http://`, https is tried first, then http.
 4. Enter the credentials the page now asks for:
    * 1.x: the API Key (OWA: Settings > Users > Edit) and the Secret Auth Key (`OWA_AUTH_KEY` in the server's `owa-config.php`).
    * 2.x: an Application Password (OWA: My Preferences > Application Passwords). A read-only password is enough.
@@ -58,13 +58,13 @@ On a multisite network, set up OWA 2.x once under Network Admin > OWA. A 1.x ser
 
 == Frequently Asked Questions ==
 
-= The settings page shows only the OWA Endpoint =
+= The settings page shows only the OWA Server Endpoint =
 
-No OWA version was detected at that URL. The page shows why. The plugin requests `api/index.php` under the OWA Endpoint, so OWA's REST API has to answer there.
+The URL has not been checked yet, or the OWA server did not answer. The page shows why. The plugin requests `api/index.php` under the OWA Server Endpoint, so OWA's REST API has to answer there.
 
 = No tracking tag appears =
 
-The tag is added once Enable OWA is on and the OWA Endpoint and Observation Profile are saved. Your theme must call `wp_head()`.
+The tag is added once Enable OWA is on and the OWA Server Endpoint and Observation Profile are saved. Your theme must call `wp_head()`.
 
 = The Observation Profiles do not load over http =
 
@@ -84,11 +84,11 @@ Application passwords are sent only over https. To use an http OWA server, turn 
 
 = 2.5.0 =
 
-* The OWA Server Version setting is gone. The plugin detects the version at the OWA Endpoint and shows only that version's settings; until a version is detected, only the OWA Endpoint and Check. It checks with Check, when the endpoint is saved, and once a day on admin page loads. If the server does not answer, the version found there before is kept and the page says so.
+* The OWA Server Version setting is gone. The plugin detects the version at the OWA Server Endpoint and shows only that version's settings; until a version is detected, only the OWA Server Endpoint and Check. It checks with Check, when the endpoint is saved, and once a day on admin page loads. If the server does not answer, the version found there before is kept and the page says so.
 * After updating, the first admin page load checks the server and replaces the version chosen before. If the server does not answer, the version chosen before is kept.
 * A 1.x server upgraded to 2.x: the dashboard, Plugins screen and settings page ask for an application password (dismissible). The 1.x keys stay stored, and tracking continues with the 2.x tag.
 * The Application Password field links to OWA's documentation.
-* Network Admin > OWA refuses an OWA Endpoint that identifies as 1.x.
+* Network Admin > OWA refuses an OWA Server Endpoint that identifies as 1.x.
 
 = 2.4.1 =
 

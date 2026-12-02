@@ -20,10 +20,10 @@ test( 'the network configures each site\'s Profile', async ( { page, browser }, 
 
 	await login( page );
 	await page.goto( NETWORK_PAGE );
-	await expect( page.getByLabel( 'OWA Endpoint' ) ).toBeVisible();
+	await expect( page.getByLabel( 'OWA Server Endpoint' ) ).toBeVisible();
 	await shot( page, testInfo, '01-network-empty' );
 
-	await page.getByLabel( 'OWA Endpoint' ).fill( env( 'OWA_URL' ) );
+	await page.getByLabel( 'OWA Server Endpoint' ).fill( env( 'OWA_URL' ) );
 	await page.getByLabel( 'Application Password' ).fill( env( 'OWA_APP_PASSWORD' ) );
 	await page.getByLabel( /Network configures each site's Observation Profile/ ).check();
 	await save.click();
@@ -103,7 +103,7 @@ test( 'the network configures each site\'s Profile', async ( { page, browser }, 
 	await expect( page.getByLabel( 'Observation Profile', { exact: true } ) ).toHaveValue( siteA );
 	// labelled from OWA's list, though the network has tracking off here
 	await expect( page.getByLabel( 'Observation Profile', { exact: true } ).locator( 'option:checked' ) ).toHaveText( profileLabel( 'https://a.wp.test', 'Site A' ) );
-	await expect( page.getByLabel( 'OWA Endpoint' ) ).toHaveCount( 0 );
+	await expect( page.getByLabel( 'OWA Server Endpoint' ) ).toHaveCount( 0 );
 	await expect( page.getByLabel( 'Application Password' ) ).toHaveCount( 0 );
 	await expect( page.getByLabel( '2.x (beta)' ) ).toHaveCount( 0 );
 	await expect( page.getByText( 'configures this site\'s Observation Profile and has tracking on this site turned off' ) ).toBeVisible();

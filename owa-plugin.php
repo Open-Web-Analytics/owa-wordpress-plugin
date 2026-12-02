@@ -754,16 +754,16 @@ class owaWp_plugin extends module {
 		if ( ! $version ) {
 			
 			return [ $this->getOption( 'owaEndpoint' )
-				/* translators: %s: the OWA Endpoint URL */
-				? sprintf( __( 'The OWA server at %s did not answer. Check the OWA Endpoint under OWA > Settings.', 'open-web-analytics' ), $this->getOption( 'owaEndpoint' ) )
-				: __( 'Enter the URL of your OWA server as the OWA Endpoint under OWA > Settings.', 'open-web-analytics' ) ];
+				/* translators: %s: the OWA Server Endpoint URL */
+				? sprintf( __( 'The OWA server at %s did not answer. Check the OWA Server Endpoint under OWA > Settings.', 'open-web-analytics' ), $this->getOption( 'owaEndpoint' ) )
+				: __( 'Enter the URL of your OWA server as the OWA Server Endpoint under OWA > Settings.', 'open-web-analytics' ) ];
 		}
 		
 		if ( ! $this->isOwaSdkReady( $version ) ) {
 			
 			$notices[] = $version === 2
-				? 'Enter your OWA Endpoint and an Application Password to load the list of Observation Profiles from OWA.'
-				: 'Enter your OWA Endpoint, API Key and Secret Auth Key to load the list of websites from OWA.';
+				? 'Enter your OWA Server Endpoint and an Application Password to load the list of Observation Profiles from OWA.'
+				: 'Enter your OWA Server Endpoint, API Key and Secret Auth Key to load the list of websites from OWA.';
 		}
 		
 		// where the network sets the Observation Profile, the site admin cannot, and the page says so
@@ -867,11 +867,11 @@ class owaWp_plugin extends module {
 				'default_value'							=> '',
 				'field'									=> array(
 					'type'									=> 'url',
-					'title'									=> 'OWA Endpoint',
+					'title'									=> 'OWA Server Endpoint',
 					'page_name'								=> 'owa-wordpress',
 					'section'								=> 'general',
-					'description'							=> 'The URL of your OWA instance (e.g. https://owa.example.com/path/to/owa/), the OWA_PUBLIC_URL in its owa-config.php. Saving checks that OWA answers there and which version it runs, and shows the settings for that version. Without https:// or http://, https is tried first.',
-					'label_for'								=> 'OWA Endpoint',
+					'description'							=> 'The URL of your OWA instance (e.g. https://owa.example.com/path/to/owa/), the OWA_PUBLIC_URL in its owa-config.php. Check finds OWA there and the version it runs, and shows the settings for that version. Without https:// or http://, https is tried first.',
+					'label_for'								=> 'OWA Server Endpoint',
 					'length'								=> 70,
 					'endWithSlash'							=> true,
 					'error_message'							=> ''		

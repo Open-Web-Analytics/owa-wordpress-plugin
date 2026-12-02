@@ -68,7 +68,7 @@ function ServerStatus( { server, onCheck, checking } ) {
 			return (
 				<Notice className="owa-wp-server" status="warning" isDismissible={ false }>
 					{ sprintf(
-						/* translators: 1: the OWA Endpoint URL, 2: the error */
+						/* translators: 1: the OWA Server Endpoint URL, 2: the error */
 						__( 'The OWA server at %1$s did not answer (%2$s). Check the URL and try again.', 'open-web-analytics' ),
 						server.url,
 						server.reason
@@ -79,7 +79,7 @@ function ServerStatus( { server, onCheck, checking } ) {
 			return (
 				<Notice className="owa-wp-server" status="warning" isDismissible={ false }>
 					{ sprintf(
-						/* translators: 1: the OWA Endpoint URL, 2: the error, 3: the OWA major version found before */
+						/* translators: 1: the OWA Server Endpoint URL, 2: the error, 3: the OWA major version found before */
 						__( 'The OWA server at %1$s did not answer (%2$s). Showing the settings for OWA %3$s.x, the version found there before.', 'open-web-analytics' ),
 						server.url,
 						server.reason,

@@ -200,7 +200,7 @@ function NetworkPage() {
 				<TextControl
 					__next40pxDefaultSize
 					__nextHasNoMarginBottom
-					label="OWA Endpoint"
+					label="OWA Server Endpoint"
 					help="The URL of your OWA 2.x server (e.g. https://owa.example.com/). Without https:// or http://, https is tried first."
 					type="url"
 					value={ endpoint }

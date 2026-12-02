@@ -16,7 +16,7 @@ test( 'the URL comes first, 2.x is detected, its fields save, and pages get the 
 	await page.goto( '/wp-admin/admin.php?page=owa-wordpress' );
 
 	// a fresh install knows no version: only the URL is asked for, and no version switch exists
-	await expect( field( 'OWA Endpoint' ) ).toBeVisible();
+	await expect( field( 'OWA Server Endpoint' ) ).toBeVisible();
 	await expect( page.getByText( 'Enter the URL of your OWA server and check it.' ) ).toBeVisible();
 	await expect( save ).toHaveCount( 0 );
 	for ( const label of [ 'API Key', 'Secret Auth Key', 'Application Password', 'Enable OWA', '1.x', '2.x (beta)' ] ) {
@@ -30,9 +30,9 @@ test( 'the URL comes first, 2.x is detected, its fields save, and pages get the 
 
 	// the endpoint without its scheme or slash: OWA is found over http://, and identified as 2.x
 	const bare = env( 'OWA_URL' ).replace( /^https?:\/\//, '' ).replace( /\/$/, '' );
-	await field( 'OWA Endpoint' ).fill( bare );
+	await field( 'OWA Server Endpoint' ).fill( bare );
 	await page.getByRole( 'button', { name: 'Check', exact: true } ).click();
-	await expect( field( 'OWA Endpoint' ) ).toHaveValue( env( 'OWA_URL' ) );
+	await expect( field( 'OWA Server Endpoint' ) ).toHaveValue( env( 'OWA_URL' ) );
 	await expect( page.getByText( 'This is an OWA 2.x server.' ) ).toBeVisible();
 
 	// 2.x's fields only

@@ -226,16 +226,16 @@ class ServerTest extends TestCase {
 	public function testEachVersionIsGivenItsOwnSetupNotices(): void {
 
 		$this->options['owa_wp'] = [ 'owaVersion' => '2', 'owaEndpoint' => 'https://owa.example.com/' ];
-		$this->assertSame( [ 'Enter your OWA Endpoint and an Application Password to load the list of Observation Profiles from OWA.' ], rest::settingsPayload( $this->plugin() )['notices'] );
+		$this->assertSame( [ 'Enter your OWA Server Endpoint and an Application Password to load the list of Observation Profiles from OWA.' ], rest::settingsPayload( $this->plugin() )['notices'] );
 
 		$this->options['owa_wp'] = [ 'owaVersion' => '1', 'owaEndpoint' => 'https://owa.example.com/' ];
-		$this->assertSame( [ 'Enter your OWA Endpoint, API Key and Secret Auth Key to load the list of websites from OWA.' ], rest::settingsPayload( $this->plugin() )['notices'] );
+		$this->assertSame( [ 'Enter your OWA Server Endpoint, API Key and Secret Auth Key to load the list of websites from OWA.' ], rest::settingsPayload( $this->plugin() )['notices'] );
 	}
 
 	public function testOnTheDashboardAnUnidentifiedServerIsSaidSo(): void {
 
-		$this->assertSame( [ 'Enter the URL of your OWA server as the OWA Endpoint under OWA > Settings.' ], $this->makePlugin( [ 'owaVersion' => '' ] )->setupNotices() );
-		$this->assertSame( [ 'The OWA server at https://owa.example.com/ did not answer. Check the OWA Endpoint under OWA > Settings.' ],
+		$this->assertSame( [ 'Enter the URL of your OWA server as the OWA Server Endpoint under OWA > Settings.' ], $this->makePlugin( [ 'owaVersion' => '' ] )->setupNotices() );
+		$this->assertSame( [ 'The OWA server at https://owa.example.com/ did not answer. Check the OWA Server Endpoint under OWA > Settings.' ],
 			$this->makePlugin( [ 'owaVersion' => '', 'owaEndpoint' => 'https://owa.example.com/' ] )->setupNotices() );
 	}
 
