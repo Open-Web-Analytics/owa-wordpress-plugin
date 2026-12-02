@@ -39,11 +39,21 @@ function FieldError( { message } ) {
 /** Under the endpoint: the OWA version found there, or why none was, and Check. */
 function ServerStatus( { server, onCheck, checking } ) {
 	const state = serverState( server );
-	const check = ( label, variant = 'link' ) => (
-		<Button variant={ variant } onClick={ onCheck } isBusy={ checking } disabled={ checking || ! server.url }>
-			{ label }
+	const check = ( label ) => (
+		<Button className="owa-wp-check" variant="secondary" onClick={ onCheck } isBusy={ checking } disabled={ checking || ! server.url }>
+			{ checking ? __( 'Checking…', 'open-web-analytics' ) : label }
 		</Button>
 	);
+	// changes with every check, so a check that finds the same still shows
+	const when = server.checkedAt ? (
+		<span className="owa-wp-checked-at" role="status">
+			{ sprintf(
+				/* translators: %s: a time of day */
+				__( 'Checked at %s.', 'open-web-analytics' ),
+				new Date( server.checkedAt * 1000 ).toLocaleTimeString()
+			) }
+		</span>
+	) : null;
 
 	switch ( state ) {
 		case 'none':
@@ -51,7 +61,7 @@ function ServerStatus( { server, onCheck, checking } ) {
 			return (
 				<div className="owa-wp-server">
 					<p>{ __( 'Enter the URL of your OWA server and check it. The settings for the OWA version it runs then appear.', 'open-web-analytics' ) }</p>
-					{ check( __( 'Check', 'open-web-analytics' ), 'secondary' ) }
+					{ check( __( 'Check', 'open-web-analytics' ) ) }
 				</div>
 			);
 		case 'unidentified':
@@ -62,7 +72,7 @@ function ServerStatus( { server, onCheck, checking } ) {
 						__( 'The OWA server at %1$s did not answer (%2$s). Check the URL and try again.', 'open-web-analytics' ),
 						server.url,
 						server.reason
-					) }{ ' ' }{ check( __( 'Check again', 'open-web-analytics' ) ) }
+					) }{ ' ' }{ when }{ ' ' }{ check( __( 'Check again', 'open-web-analytics' ) ) }
 				</Notice>
 			);
 		case 'stale':
@@ -74,7 +84,7 @@ function ServerStatus( { server, onCheck, checking } ) {
 						server.url,
 						server.reason,
 						server.version
-					) }{ ' ' }{ check( __( 'Check again', 'open-web-analytics' ) ) }
+					) }{ ' ' }{ when }{ ' ' }{ check( __( 'Check again', 'open-web-analytics' ) ) }
 				</Notice>
 			);
 		case 'identified':
@@ -84,7 +94,7 @@ function ServerStatus( { server, onCheck, checking } ) {
 						/* translators: %s: the OWA major version */
 						__( 'This is an OWA %s.x server.', 'open-web-analytics' ),
 						server.version
-					) }{ ' ' }{ check( __( 'Check again', 'open-web-analytics' ) ) }
+					) }{ ' ' }{ when }{ ' ' }{ check( __( 'Check again', 'open-web-analytics' ) ) }
 				</p>
 			);
 		default:
@@ -239,6 +249,7 @@ function SettingsPage() {
 
 	// checks the URL in the field; what was typed stays
 	const checkServer = () => {
+		const started = Date.now();
 		setChecking( true );
 		setNotice( null );
 		setErrors( ( current ) => ( { ...current, owaEndpoint: '' } ) );
@@ -259,7 +270,8 @@ function SettingsPage() {
 				}
 			} )
 			.catch( ( error ) => setNotice( { status: 'error', text: error.message } ) )
-			.finally( () => setChecking( false ) );
+			// long enough to be seen when OWA answers at once
+			.finally( () => setTimeout( () => setChecking( false ), Math.max( 0, 600 - ( Date.now() - started ) ) ) );
 	};
 
 	if ( ! payload ) {
