@@ -36,10 +36,16 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 			'is_customize_preview'     => false,
 			'is_multisite'             => false,
 			'get_current_screen'       => fn() => null,
-			// an OWA server at every endpoint: saving one asks for its tracker
-			'wp_remote_get'            => fn() => [ 'response' => [ 'code' => 200 ] ],
+			// an OWA 2.x server at every endpoint: saving one asks for its tracker and its version
+			'wp_remote_get'            => fn( $url = '' ) => str_contains( (string) $url, \owaWp\server::PROBE_PATH ) ? self::owa2Answer() : [ 'response' => [ 'code' => 200 ] ],
 			'is_wp_error'              => fn( $thing ) => $thing instanceof \WP_Error,
 			'wp_remote_retrieve_response_code' => fn( $response ) => $response['response']['code'] ?? '',
+			'wp_remote_retrieve_header' => fn( $response, $name ) => $response['headers'][ $name ] ?? '',
+			'wp_remote_retrieve_body'  => fn( $response ) => $response['body'] ?? '',
+			'trailingslashit'          => fn( $text ) => rtrim( $text, '/' ) . '/',
+			'wp_doing_ajax'            => false,
+			'get_transient'            => false,
+			'set_transient'            => true,
 		] );
 
 		require_once dirname( __DIR__ ) . '/owa-plugin.php';
@@ -53,9 +59,12 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 
 	/**
 	 * A plugin instance with the given options set, as initOptions() would
-	 * leave them after reading the owa_wp option.
+	 * leave them after reading the owa_wp option. The server is 1.x unless
+	 * owaVersion says otherwise ('' for none detected).
 	 */
 	protected function makePlugin( array $options = [] ): \owaWp_plugin {
+
+		$options += [ 'owaVersion' => '1' ];
 
 		$plugin = new \owaWp_plugin();
 
@@ -65,6 +74,48 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 		}
 
 		return $plugin;
+	}
+
+	/**
+	 * A wp_remote_get() result for the version probe.
+	 *
+	 * @param array<string, string> $headers
+	 */
+	protected static function probeResponse( int $code, array $headers = [], string $body = '' ): array {
+
+		return [ 'response' => [ 'code' => $code ], 'headers' => $headers, 'body' => $body ];
+	}
+
+	/** What OWA 2.x answers the probe. */
+	protected static function owa2Answer(): array {
+
+		return self::probeResponse( 401, [ 'www-authenticate' => 'Bearer realm="OWA"' ],
+			'{"data":null,"error":"Check the API credentials or this user\'s permissions."}' );
+	}
+
+	/** What OWA 1.14 answers the probe: its envelope (401 for a route it does not have). */
+	protected static function owa1Answer( int $code = 401 ): array {
+
+		return self::probeResponse( $code, [],
+			$code === 200
+				? '{"requestId":"1","httpResponse":{"status_code":200},"error":[],"data":{"abc123":{"site_id":"abc123","domain":"https://wp.example.test"}}}'
+				: '{"requestId":"1","httpResponse":{"status_code":' . $code . '},"error":[{"headline":"Not authenticated."}],"data":null}' );
+	}
+
+	/**
+	 * OWA at every endpoint (its tracker loads), answering the version probe
+	 * with $probe. Returns the requests made: [url, args].
+	 */
+	protected function owaServer( array|\WP_Error $probe ): \ArrayObject {
+
+		$requests = new \ArrayObject();
+
+		Functions\when( 'wp_remote_get' )->alias( function ( $url, $args = [] ) use ( $probe, $requests ) {
+			$requests[] = [ $url, $args ];
+			return str_contains( $url, \owaWp\server::PROBE_PATH ) ? $probe : [ 'response' => [ 'code' => 200 ] ];
+		} );
+
+		return $requests;
 	}
 
 	/**

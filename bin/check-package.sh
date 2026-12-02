@@ -12,7 +12,7 @@ rsync -rc --exclude-from="$root/.distignore" "$root/" "$out/"
 
 fail=0
 
-for path in owa-plugin.php README.txt src/module.php src/rest.php src/admin.php src/network.php \
+for path in owa-plugin.php README.txt src/module.php src/rest.php src/admin.php src/network.php src/server.php \
             vendor/autoload.php vendor/open-web-analytics/owa-php-sdk/src/sdk.php \
             build/settings.js build/settings.asset.php build/network.js build/network.asset.php build/style-settings.css; do
 	[ -e "$out/$path" ] || { echo "missing from package: $path"; fail=1; }

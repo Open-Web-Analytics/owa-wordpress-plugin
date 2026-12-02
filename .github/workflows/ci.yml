@@ -65,7 +65,8 @@ jobs:
       run: bin/check-package.sh
 
   # The plugin against a real OWA server: the tracker is served where the tag
-  # loads it, and the signed GET /base/v1/sites answers the Website ID picker.
+  # loads it, GET /base/v1/sites answers the Website ID picker, and the version
+  # probe identifies the server.
   integration:
     name: OWA ${{ matrix.owa }}
     runs-on: ubuntu-latest
@@ -76,10 +77,10 @@ jobs:
           - owa: '1.14.0'
             release: '1.14.0'
             groups: 'owa1'
-          - owa: 'v2'
-            branch: 'v2'
-            # v2 still takes the 1.x keys; owa2 is the bundle tag and app passwords
-            groups: 'owa1,owa2'
+          - owa: 'master'
+            branch: 'master'
+            # 2.x refuses the 1.x keys: the bundle tag and app passwords
+            groups: 'owa2'
     services:
       mysql:
         image: mysql:8.0
@@ -142,7 +143,7 @@ jobs:
       run: composer install --no-interaction --no-progress
     - uses: ./.github/actions/owa-server
       with:
-        branch: v2
+        branch: master
         app-passwords: 'true'
         domain: https://wp.test
         profiles: |

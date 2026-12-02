@@ -4,7 +4,7 @@ namespace owaWp;
 
 
 /**
- * Multisite network mode (OWA 2.x only).
+ * Multisite network mode (OWA 2.x only; a 1.x endpoint is refused on save).
  *
  * The network administrator enters the OWA endpoint and one application
  * password; each site picks its own Website ID (Profile) with them, from the
@@ -579,6 +579,14 @@ class network {
 		$stored = is_array( $stored ) ? $stored : [];
 
 		[ $options, $errors ] = self::sanitize( $input, $stored );
+
+		// network mode is 2.x only: a new endpoint that identifies as 1.x is refused
+		$endpoint = (string) ( $options['owaEndpoint'] ?? '' );
+
+		if ( ! $errors && $endpoint !== '' && $endpoint !== (string) ( $stored['owaEndpoint'] ?? '' ) && server::probe( $endpoint )['version'] === 1 ) {
+
+			$errors['owaEndpoint'] = __( 'This is an OWA 1.x server. Network mode needs OWA 2.x; set up OWA 1.x on each site under OWA > Settings.', 'open-web-analytics' );
+		}
 
 		if ( $errors ) {
 
