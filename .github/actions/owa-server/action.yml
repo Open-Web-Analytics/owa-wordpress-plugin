@@ -67,7 +67,10 @@ runs:
       # a name rather than an address, as screenshots and docs show it
       echo "127.0.0.1 owa.test" | sudo tee -a /etc/hosts > /dev/null
       mysql -h 127.0.0.1 -uroot -proot -e 'CREATE DATABASE IF NOT EXISTS owa'
-      (cd "$OWA_DIR" && php cli.php cmd=install user_id=admin email_address=admin@example.test domain="${{ inputs.domain }}")
+      # 2.0 renamed cmd=install to cmd=core-install
+      INSTALL=install
+      if grep -q "'core-install'" "$OWA_DIR/modules/Base/config/cli_commands.php" 2>/dev/null; then INSTALL=core-install; fi
+      (cd "$OWA_DIR" && php cli.php cmd=$INSTALL user_id=admin email_address=admin@example.test domain="${{ inputs.domain }}")
       q() { mysql -h 127.0.0.1 -uroot -proot owa -N -B -e "$1"; }
       {
         echo "OWA_URL=http://owa.test:8080/"
@@ -91,9 +94,10 @@ runs:
     shell: bash
     working-directory: ${{ runner.temp }}/owa
     run: |
-      # php -S is plain http, and v2 refuses application passwords over http by default
-      php -r '$f = $argv[1]; file_put_contents( $f, preg_replace( "/\?>\s*$/", "\$this->set( \"base\", \"app_passwords_require_https\", false );\n?>\n", file_get_contents( $f ) ) );' owa-config.php
-      TOKEN=$(php cli.php cmd=app-password-create user=admin name=wp-plugin-ci scope=read | grep -oE '\b[0-9A-Za-z]{44}\b' | tail -n 1)
+      # php -S is plain http, and 2.x refuses application passwords over http by
+      # default. The setting is stored (owa-config.php may not use $this in 2.0).
+      php -r 'define( "OWA_CLI", true ); require "owa.php"; new owa( [ "request_type" => "cli" ] ); exit( \OWA\Core\CoreAPI::persistSetting( "base", "app_passwords_require_https", false ) ? 0 : 1 );'
+      TOKEN=$(php cli.php cmd=app-password-create user=admin name=wp-plugin-ci | grep -oE '\b[0-9A-Za-z]{44}\b' | tail -n 1)
       [ -n "$TOKEN" ] || { echo "no application password minted"; exit 1; }
       echo "::add-mask::$TOKEN"
       echo "OWA_APP_PASSWORD=$TOKEN" >> "$GITHUB_ENV"
