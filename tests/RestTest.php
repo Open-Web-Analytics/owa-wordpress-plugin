@@ -150,23 +150,23 @@ class RestTest extends TestCase {
 		], [] );
 
 		$this->assertSame( [], $errors );
-		$this->assertSame( [ 'owaVersion' => '2', 'enable' => 0, 'owaEndpoint' => 'https://owa.example.com/', 'siteId' => 'OWA-9b62dc7ce78a6934', 'trackNamedUsers' => 1 ], $out );
+		$this->assertSame( [ 'owaEndpoint' => 'https://owa.example.com/', 'siteId' => 'OWA-9b62dc7ce78a6934', 'enable' => 0, 'trackNamedUsers' => 1 ], $out,
+			'owaVersion is detected, never taken from the page.' );
 	}
 
 	public function testEachProblemIsReturnedUnderItsField(): void {
 
 		[ , $errors ] = rest::sanitizeSettings( $this->schema(), [
-			'owaVersion'  => '3',
 			'owaEndpoint' => 'ftp://owa.example.com/',
 			'appPassword' => 'not-a-token',
 		], [] );
 
-		$this->assertSame( [ 'owaVersion', 'appPassword', 'owaEndpoint' ], array_keys( $errors ) );
+		$this->assertSame( [ 'owaEndpoint', 'appPassword' ], array_keys( $errors ) );
 	}
 
 	public function testA2xWebsiteIdMustBeABundleFileName(): void {
 
-		[ , $errors ] = rest::sanitizeSettings( $this->schema(), [ 'owaVersion' => '2', 'siteId' => '../owa-config' ], [] );
+		[ , $errors ] = rest::sanitizeSettings( $this->schema(), [ 'siteId' => '../owa-config' ], [ 'owaVersion' => '2' ] );
 
 		$this->assertSame( 'OWA 2.x cannot publish a tracking bundle for this Observation Profile.', $errors['siteId'] );
 	}
@@ -201,11 +201,14 @@ class RestTest extends TestCase {
 
 	public function testASaveStoresAndReturnsThePageAgain(): void {
 
+		$this->owaServer( self::owa2Answer() );
+
 		$plugin = new \owaWp_plugin();
 
-		$result = rest::saveSettings( $plugin, [ 'owaVersion' => '2', 'owaEndpoint' => 'https://owa.example.com/', 'appPassword' => self::TOKEN, 'siteId' => 'OWA-1' ] );
+		$result = rest::saveSettings( $plugin, [ 'owaEndpoint' => 'https://owa.example.com/', 'appPassword' => self::TOKEN, 'siteId' => 'OWA-1' ] );
 
 		$this->assertTrue( $result['saved'] );
+		$this->assertSame( '2', $this->stored['owaVersion'] );
 		$this->assertSame( self::TOKEN, $this->stored['appPassword'] );
 		$this->assertSame( 'OWA-1', $result['values']['siteId'], 'The plugin reread its options.' );
 		$this->assertTrue( $result['secrets']['appPassword'] );
@@ -280,7 +283,6 @@ class RestTest extends TestCase {
 		$this->assertSame( '1', $fields['trackClicks']['version'] );
 		$this->assertNull( $fields['siteId']['version'], 'Both versions.' );
 		$this->assertSame( 'tracking', $fields['excludeLoggedInUsers']['section'] );
-		$this->assertSame( [ [ 'value' => '1', 'label' => '1.x' ], [ 'value' => '2', 'label' => '2.x (beta)' ] ], $fields['owaVersion']['options'] );
 		$this->assertSame( "Don't Track Logged-in Users", $fields['excludeLoggedInUsers']['title'], 'Entities decoded for the page.' );
 	}
 

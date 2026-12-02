@@ -251,16 +251,74 @@ class OwaV2Test extends TestCase {
 		}
 
 		$this->assertSame(
-			[ 'owaVersion', 'enable', 'appPassword', 'owaEndpoint', 'siteId', 'trackNamedUsers', 'excludeLoggedInUsers' ],
-			$shown
+			[ 'owaEndpoint', 'appPassword', 'siteId', 'enable', 'trackNamedUsers', 'excludeLoggedInUsers' ],
+			$shown,
+			'The endpoint first; click tracking and Domstreams are set on the Profile in OWA.'
 		);
 	}
 
-	public function testTheSwitchDefaultsTo1x(): void {
+	public function testThereIsNoVersionSwitch(): void {
 
-		$options = $this->makePlugin()->registerOptions();
+		$this->assertArrayNotHasKey( 'owaVersion', $this->makePlugin()->registerOptions() );
+	}
 
-		$this->assertSame( '1', $options['owaVersion']['default_value'] );
-		$this->assertSame( 1, $this->makePlugin()->getOwaVersion() );
+	public function testTheApplicationPasswordLinksToOwasDocumentation(): void {
+
+		$fields = array_column( \owaWp\rest::settingsPayload( $this->v2() )['fields'], null, 'key' );
+
+		$this->assertSame( \owaWp\server::APP_PASSWORDS_URL, $fields['appPassword']['helpUrl'] );
+		$this->assertSame( '', $fields['apiKey']['helpUrl'] );
+	}
+
+	/**
+	 * The 2.x tag is OWA's bundle tag, with only the page's own commands in
+	 * the queue: the site ID, the Profile's tracker options and features and
+	 * the page view come from the bundle.
+	 */
+	public function testThe2xTagIsTheBundleTagWithoutWhatTheBundleCarries(): void {
+
+		$this->stubConditionals( [ 'is_single' ] );
+		Functions\when( 'wp_title' )->justReturn( 'Post' );
+
+		$tag = $this->renderTag( $this->v2( [ 'trackClicks' => true, 'trackDomstreams' => true, 'debug' => true, 'trackNamedUsers' => false ] ) );
+
+		$this->assertSame(
+			'<link rel="preconnect" href="https://owa.example.com">' . "\n"
+			. '<link rel="dns-prefetch" href="https://owa.example.com">' . "\n"
+			. "<!-- Start Open Web Analytics Tracker -->\n"
+			. "<script>var owa_cmds = owa_cmds || [];\n"
+			. 'owa_cmds.push(["setPageType","Post"]); ' . "\n"
+			. 'owa_cmds.push(["setPageTitle","Post"]); ' . "\n"
+			. "</script>\n"
+			. '<script async src="https://owa.example.com/public/tracker/OWA-9b62dc7ce78a6934.js"></script>' . "\n"
+			. "<!-- End Open Web Analytics Code -->\n",
+			$tag
+		);
+
+		foreach ( [ 'trackClicks', 'trackDomStream', 'trackPageView', 'setSiteId', 'setDebug' ] as $carried ) {
+
+			$this->assertStringNotContainsString( $carried, $tag );
+		}
+	}
+
+	public function testThe1xTagStillCarriesTheTrackingTabsCommands(): void {
+
+		$this->stubConditionals( [ 'is_single' ] );
+		Functions\when( 'wp_title' )->justReturn( 'Post' );
+
+		$plugin = $this->makePlugin( [ 'owaEndpoint' => 'https://owa.example.com/', 'siteId' => 'abc123', 'trackClicks' => true, 'trackDomstreams' => true ] );
+
+		$this->assertSame(
+			[ 'setSiteId', 'setPageType', 'setPageTitle', 'trackClicks', 'trackDomStream', 'trackPageView' ],
+			array_column( $this->pushedCmds( $this->renderTag( $plugin ) ), 0 )
+		);
+	}
+
+	public function testNoVersionDetectedMeansNoTag(): void {
+
+		$this->stubConditionals( [ 'is_single' ] );
+		Functions\when( 'wp_title' )->justReturn( 'Post' );
+
+		$this->assertSame( '', $this->renderTag( $this->v2( [ 'owaVersion' => '' ] ) ), 'Which tag works is not known.' );
 	}
 }

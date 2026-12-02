@@ -18,10 +18,12 @@ Adds the Open Web Analytics (OWA) tracking tag to your site's public pages. Requ
 
 = OWA 1.x and 2.x =
 
-Choose the server version under OWA > Settings.
+The plugin detects which version the OWA server at the OWA Endpoint runs and shows only the settings for that version.
 
 * **1.x** authenticates with an OWA user's API key and the server's Secret Auth Key. Tracker options are set in WordPress.
-* **2.x (beta)** authenticates with an OWA application password and loads the Observation Profile's tracking bundle. Tracker options are set on the OWA server; the settings page links to them.
+* **2.x (beta)** authenticates with an OWA application password and loads the Observation Profile's tracking bundle. Click tracking and Domstreams are set on the OWA server; the settings page links to them.
+
+The version is checked when the OWA Endpoint is saved, once a day when an administrator opens an admin page, and with Check again on the settings page. When a 1.x server is upgraded to 2.x, the dashboard, Plugins screen and settings page ask for an application password. Tracking continues meanwhile.
 
 = What is tracked =
 
@@ -46,15 +48,19 @@ A cached page keeps the tracking tag it was rendered with. When a site's tag cha
 
 1. Install and activate the plugin.
 2. Go to OWA > Settings.
-3. Enter your OWA server's URL as the OWA Endpoint. Saving checks that OWA answers there and stores the URL it answers at, after any redirect. Without `https://` or `http://`, https is tried first, then http.
-4. Enter the credentials:
+3. Enter your OWA server's URL as the OWA Endpoint and save. Saving checks that OWA answers there, stores the URL it answers at (after any redirect), and detects the OWA version. Without `https://` or `http://`, https is tried first, then http.
+4. Enter the credentials the page now asks for:
    * 1.x: the API Key (OWA: Settings > Users > Edit) and the Secret Auth Key (`OWA_AUTH_KEY` in the server's `owa-config.php`).
-   * 2.x: select 2.x and enter an Application Password (OWA: My Preferences > Application Passwords). A read-only password is enough.
+   * 2.x: an Application Password (OWA: My Preferences > Application Passwords). A read-only password is enough.
 5. Save. Once OWA accepts the credentials, the Observation Profile list appears: select the one to track and save again. The plugin stores its site ID; in 1.x the field is labeled Website ID.
 
-On a multisite network, set up OWA 2.x once under Network Admin > OWA.
+On a multisite network, set up OWA 2.x once under Network Admin > OWA. A 1.x server is refused there.
 
 == Frequently Asked Questions ==
+
+= The settings page shows only the OWA Endpoint =
+
+No OWA version was detected at that URL. The page shows why. The plugin requests `api/index.php` under the OWA Endpoint, so OWA's REST API has to answer there.
 
 = No tracking tag appears =
 
@@ -68,13 +74,21 @@ Application passwords are sent only over https. To use an http OWA server, turn 
 
 == Screenshots ==
 
-1. Settings for OWA 1.x.
+1. Setup starts with the OWA server's URL.
 2. Settings for OWA 2.x.
 3. Network Admin > OWA: each site's Observation Profile and tracking switch.
 4. A site whose Observation Profile the network sets.
 5. A site choosing from the Observation Profiles that share its domain.
 
 == Changelog ==
+
+= 2.5.0 =
+
+* The OWA Server Version setting is gone. The plugin detects the version at the OWA Endpoint and shows only that version's settings; until a version is detected, only the OWA Endpoint. It checks when the endpoint is saved, once a day on admin page loads, and with Check again. If no version can be detected, the version found before is kept and the page says so.
+* After updating, the first admin page load checks the server and replaces the version chosen before. If the server cannot be identified, the version chosen before is kept.
+* A 1.x server upgraded to 2.x: the dashboard, Plugins screen and settings page ask for an application password (dismissible). The 1.x keys stay stored, and tracking continues with the 2.x tag.
+* The Application Password field links to OWA's documentation.
+* Network Admin > OWA refuses an OWA Endpoint that identifies as 1.x.
 
 = 2.4.1 =
 

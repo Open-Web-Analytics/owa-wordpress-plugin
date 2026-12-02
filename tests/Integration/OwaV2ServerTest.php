@@ -17,6 +17,8 @@ use PHPUnit\Framework\Attributes\Group;
 #[Group( 'owa2' )]
 class OwaV2ServerTest extends TestCase {
 
+	use RealHttp;
+
 	protected function setUp(): void {
 
 		parent::setUp();
@@ -99,6 +101,17 @@ class OwaV2ServerTest extends TestCase {
 
 		$this->assertSame( [ 'saved1' ], array_keys( $sites ) );
 		$this->assertStringStartsWith( 'Could not load the list of Observation Profiles from OWA: ', $plugin->getSitesNotice() );
+	}
+
+	/**
+	 * OWA 2.x answers the probe's invalid token with 401 and a Bearer
+	 * challenge, also where anonymous visitors may list sites.
+	 */
+	public function testTheServerIdentifiesAs2x(): void {
+
+		$this->realWpRemoteGet();
+
+		$this->assertSame( [ 'version' => 2, 'reason' => '' ], \owaWp\server::probe( getenv( 'OWA_URL' ) ) );
 	}
 
 	public function testTheTrackingTagLinkIsARealScreen(): void {

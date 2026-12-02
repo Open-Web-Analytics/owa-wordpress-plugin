@@ -2,8 +2,9 @@
  * OWA > Settings: the site's settings, from GET/POST owa-wp/v1/settings.
  *
  * The fields come from the server (owaWp_plugin::registerOptions()), with
- * the version each belongs to and whether the network manages it, so this
- * page decides only how each type is drawn and which ones show.
+ * the version each belongs to and whether the network manages it, and the
+ * version detected at the saved endpoint (payload.server), so this page
+ * decides only how each type is drawn and which ones show.
  */
 import { createRoot, useEffect, useState } from '@wordpress/element';
 import {
@@ -18,21 +19,77 @@ import {
 	ToggleControl,
 } from '@wordpress/components';
 import apiFetch from '@wordpress/api-fetch';
+import { __, sprintf } from '@wordpress/i18n';
 
-import { fieldText, setupNotices, showPicker, showTagSettingsLink, visibleFields, visibleSections } from '../lib/fields';
+import { fieldText, serverState, setupNotices, showPicker, showTagSettingsLink, visibleFields, visibleSections } from '../lib/fields';
 import { secretHint, secretsPayload } from '../lib/secrets';
 import './style.css';
 
 const SETTINGS = '/owa-wp/v1/settings';
 const SITES = '/owa-wp/v1/sites';
+const SERVER = '/owa-wp/v1/server';
 
 function FieldError( { message } ) {
 	return message ? <p className="owa-wp-field-error">{ message }</p> : null;
 }
 
-function WebsiteId( { field, value, onChange, sites, payload, values } ) {
-	const v2 = values.owaVersion === '2';
-	const text = fieldText( field, values.owaVersion );
+/** Under the endpoint: the OWA version found there, or why none was. */
+function ServerStatus( { server, onCheck, checking } ) {
+	const state = serverState( server );
+	const check = (
+		<Button variant="link" onClick={ onCheck } isBusy={ checking } disabled={ checking }>
+			{ __( 'Check again', 'open-web-analytics' ) }
+		</Button>
+	);
+
+	switch ( state ) {
+		case 'none':
+			return (
+				<p className="owa-wp-server">
+					{ __( 'Enter the URL of your OWA server and save. The settings for the OWA version it runs then appear.', 'open-web-analytics' ) }
+				</p>
+			);
+		case 'unidentified':
+			return (
+				<Notice className="owa-wp-server" status="warning" isDismissible={ false }>
+					{ sprintf(
+						/* translators: 1: the OWA Endpoint URL, 2: why it was not identified */
+						__( 'No OWA server could be identified at %1$s (%2$s). Check the URL and save it again.', 'open-web-analytics' ),
+						server.url,
+						server.reason
+					) }{ ' ' }{ check }
+				</Notice>
+			);
+		case 'stale':
+			return (
+				<Notice className="owa-wp-server" status="warning" isDismissible={ false }>
+					{ sprintf(
+						/* translators: 1: the OWA Endpoint URL, 2: why it was not identified, 3: the OWA major version found before */
+						__( 'The OWA server at %1$s could not be identified (%2$s). Showing the settings for OWA %3$s.x, the version found there before.', 'open-web-analytics' ),
+						server.url,
+						server.reason,
+						server.version
+					) }{ ' ' }{ check }
+				</Notice>
+			);
+		case 'identified':
+			return (
+				<p className="owa-wp-server">
+					{ sprintf(
+						/* translators: %s: the OWA major version */
+						__( 'This is an OWA %s.x server.', 'open-web-analytics' ),
+						server.version
+					) }{ ' ' }{ check }
+				</p>
+			);
+		default:
+			return null;
+	}
+}
+
+function WebsiteId( { field, value, onChange, sites, payload, version } ) {
+	const v2 = version === '2';
+	const text = fieldText( field, version );
 	const options = [ { label: sites.loading ? 'Loading…' : v2 ? 'Select Profile…' : 'Select…', value: '' }, ...sites.choices ];
 
 	return (
@@ -51,7 +108,7 @@ function WebsiteId( { field, value, onChange, sites, payload, values } ) {
 			) }
 			{ sites.notice && <p className="owa-wp-field-error">{ sites.notice }</p> }
 			{ payload.network.note && <p className="description">{ payload.network.note }</p> }
-			{ showTagSettingsLink( payload, values ) && (
+			{ v2 && showTagSettingsLink( payload, values ) && (
 				<p>
 					<ExternalLink href={ payload.tagSettingsUrl }>Configure this Observation Profile&apos;s tracking tag in OWA</ExternalLink>
 				</p>
@@ -60,9 +117,9 @@ function WebsiteId( { field, value, onChange, sites, payload, values } ) {
 	);
 }
 
-function Field( { field, payload, values, setValue, secrets, setSecret, sites, error } ) {
+function Field( { field, payload, values, setValue, secrets, setSecret, sites, version, server } ) {
 	const value = values[ field.key ];
-	const text = fieldText( field, values.owaVersion );
+	const text = fieldText( field, version );
 	const common = { label: text.title, help: text.description };
 
 	switch ( field.type ) {
@@ -96,23 +153,31 @@ function Field( { field, payload, values, setValue, secrets, setSecret, sites, e
 							</Button>
 						) }
 					</p>
+					{ field.helpUrl && (
+						<p>
+							<ExternalLink href={ field.helpUrl }>{ __( 'How to create an application password', 'open-web-analytics' ) }</ExternalLink>
+						</p>
+					) }
 				</>
 			);
 		}
 
 		case 'select':
-			return <WebsiteId field={ field } value={ value } onChange={ ( v ) => setValue( field.key, v ) } sites={ sites } payload={ payload } values={ values } />;
+			return <WebsiteId field={ field } value={ value } onChange={ ( v ) => setValue( field.key, v ) } sites={ sites } payload={ payload } values={ values } version={ version } />;
 
 		default:
 			return (
-				<TextControl
-					__next40pxDefaultSize
-					__nextHasNoMarginBottom
-					{ ...common }
-					type={ field.type === 'url' ? 'url' : 'text' }
-					value={ value }
-					onChange={ ( v ) => setValue( field.key, v ) }
-				/>
+				<>
+					<TextControl
+						__next40pxDefaultSize
+						__nextHasNoMarginBottom
+						{ ...common }
+						type={ field.type === 'url' ? 'url' : 'text' }
+						value={ value }
+						onChange={ ( v ) => setValue( field.key, v ) }
+					/>
+					{ field.type === 'url' && server && <ServerStatus { ...server } /> }
+				</>
 			);
 	}
 }
@@ -125,6 +190,7 @@ function SettingsPage() {
 	const [ errors, setErrors ] = useState( {} );
 	const [ notice, setNotice ] = useState( null );
 	const [ saving, setSaving ] = useState( false );
+	const [ checking, setChecking ] = useState( false );
 
 	const loadSites = () => {
 		setSites( ( current ) => ( { ...current, loading: true } ) );
@@ -163,11 +229,23 @@ function SettingsPage() {
 			.finally( () => setSaving( false ) );
 	};
 
+	const checkServer = () => {
+		setChecking( true );
+		setNotice( null );
+		apiFetch( { path: SERVER, method: 'POST' } )
+			.then( ( result ) => {
+				apply( result );
+				loadSites();
+			} )
+			.catch( ( error ) => setNotice( { status: 'error', text: error.message } ) )
+			.finally( () => setChecking( false ) );
+	};
+
 	if ( ! payload ) {
 		return notice ? <Notice status={ notice.status } isDismissible={ false }>{ notice.text }</Notice> : <Spinner />;
 	}
 
-	const version = values.owaVersion || '1';
+	const version = payload.server.version;
 	const tabs = visibleSections( payload.sections, payload.fields, version ).map( ( section ) => ( {
 		name: section.name,
 		title: section.title,
@@ -204,6 +282,8 @@ function SettingsPage() {
 									secrets={ secrets }
 									setSecret={ setSecret }
 									sites={ sites }
+									version={ version }
+									server={ { server: payload.server, onCheck: checkServer, checking } }
 								/>
 								<FieldError message={ errors[ field.key ] } />
 							</div>

@@ -5,10 +5,11 @@ Plugin Name: Open Web Analytics
 Plugin URI: http://www.openwebanalytics.com
 Description: This plugin enables Wordpress blog owners to use the Open Web Analytics Framework.
 Author: Peter Adams
-Version: 2.4.1
+Version: 2.5.0
 Requires at least: 5.2
 Requires PHP: 8.2
 Author URI: http://www.openwebanalytics.com
+Text Domain: open-web-analytics
 */
 
 //
@@ -36,6 +37,11 @@ if ( ! defined( 'WPINC' ) ) {
 
 
 define('OWA_WP_PLUGIN_PATH', plugin_dir_path( __FILE__ ) );
+
+// the plugin version (the header's), for the migration run after an update
+if ( ! defined( 'OWA_WP_VERSION' ) ) {
+	define( 'OWA_WP_VERSION', '2.5.0' );
+}
 
 
 // Hook package creation
@@ -160,6 +166,9 @@ class owaWp_plugin extends module {
 		// the settings pages (React, src/js) and the REST routes they use
 		owaWp\admin::register( $this );
 		owaWp\rest::register( $this );
+		
+		// which OWA version the endpoint runs: checked after an update, daily, and on request
+		owaWp\server::register( $this );
 
 	}
 	
@@ -189,8 +198,8 @@ class owaWp_plugin extends module {
 		
 		$messages = $this->adminMsgs;
 		
-		// the settings page shows these itself, for the version chosen on it
-		if ( ! $this->isSettingsScreen() ) {
+		// the settings page shows these itself; the upgrade notice says what to do instead
+		if ( ! $this->isSettingsScreen() && ! owaWp\server::upgradeNoticeApplies( $this ) ) {
 			
 			foreach ( $this->setupNotices() as $notice ) {
 				
@@ -230,6 +239,9 @@ class owaWp_plugin extends module {
 			
 			$this->options = array_merge( $this->options, $options );
 		}
+		
+		// detected, not chosen: '' until a version is known (see owaWp\server)
+		$this->options['owaVersion'] = owaWp\server::storedVersion( $options );
 		
 		$this->applyNetworkOptions();
 	}
@@ -450,11 +462,12 @@ class owaWp_plugin extends module {
 	}
 	
 	/**
-	 * The OWA server version the settings are for: 1 or 2.
+	 * The OWA server version detected at the endpoint: 1 or 2, or 0 while
+	 * none is known (owaWp\server).
 	 */
 	function getOwaVersion() {
 		
-		return (string) $this->getOption( 'owaVersion' ) === '2' ? 2 : 1;
+		return [ '1' => 1, '2' => 2 ][ (string) $this->getOption( 'owaVersion' ) ] ?? 0;
 	}
 	
 	/**
@@ -464,7 +477,8 @@ class owaWp_plugin extends module {
 		
 		$version = $version ?? $this->getOwaVersion();
 		
-		if ( ! $this->getOption( 'owaEndpoint' ) || ! $this->getOption( 'siteId' ) ) {
+		// which tag works depends on the version
+		if ( ! $version || ! $this->getOption( 'owaEndpoint' ) || ! $this->getOption( 'siteId' ) ) {
 			
 			return false;
 		}
@@ -497,7 +511,12 @@ class owaWp_plugin extends module {
 			return (bool) $this->getOption( 'appPassword' );
 		}
 		
-		return $this->getOption( 'apiKey' ) && $this->getOption( 'authKey' );
+		if ( $version === 1 ) {
+			
+			return $this->getOption( 'apiKey' ) && $this->getOption( 'authKey' );
+		}
+		
+		return false;
 	}
 	
 	// init the OWA SDK
@@ -588,7 +607,8 @@ class owaWp_plugin extends module {
 		
 		if ( $this->getOwaVersion() === 2 ) {
 			
-			// the bundle sets the site ID, the Profile's features and the page view
+			// the bundle sets the site ID, the Profile's tracker options and
+			// features and the page view; the page adds only what WordPress knows
 			$this->setPageTypeCmd();
 			$this->setPageTitleCmd();
 			
@@ -730,6 +750,15 @@ class owaWp_plugin extends module {
 		$version = $version ?? $this->getOwaVersion();
 		$notices = [];
 		
+		// no version yet: the settings for one show once the endpoint identifies it
+		if ( ! $version ) {
+			
+			return [ $this->getOption( 'owaEndpoint' )
+				/* translators: %s: the OWA Endpoint URL */
+				? sprintf( __( 'No OWA server could be identified at %s. Check the OWA Endpoint under OWA > Settings.', 'open-web-analytics' ), $this->getOption( 'owaEndpoint' ) )
+				: __( 'Enter the URL of your OWA server as the OWA Endpoint under OWA > Settings.', 'open-web-analytics' ) ];
+		}
+		
 		if ( ! $this->isOwaSdkReady( $version ) ) {
 			
 			$notices[] = $version === 2
@@ -819,32 +848,19 @@ class owaWp_plugin extends module {
 		
 		$settings = array(
 		
-			'owaVersion'				=> array(
+			'owaEndpoint'			=> array(
 			
-				'default_value'							=> '1',
+				'default_value'							=> '',
 				'field'									=> array(
-					'type'									=> 'radio',
-					'title'									=> 'OWA Server Version',
+					'type'									=> 'url',
+					'title'									=> 'OWA Endpoint',
 					'page_name'								=> 'owa-wordpress',
 					'section'								=> 'general',
-					'description'							=> 'Which Open Web Analytics server this site reports to. 2.x (beta) loads the Observation Profile&#039;s tracking bundle; its tracker settings are made on the OWA server.',
-					'label_for'								=> 'OWA server version',
-					'options'								=> [ '1' => '1.x', '2' => '2.x (beta)' ],
+					'description'							=> 'The URL of your OWA instance (e.g. https://owa.example.com/path/to/owa/), the OWA_PUBLIC_URL in its owa-config.php. Saving checks that OWA answers there and which version it runs, and shows the settings for that version. Without https:// or http://, https is tried first.',
+					'label_for'								=> 'OWA Endpoint',
+					'length'								=> 70,
+					'endWithSlash'							=> true,
 					'error_message'							=> ''		
-				)				
-			),
-			
-			'enable'				=> array(
-			
-				'default_value'							=> true,
-				'field'									=> array(
-					'type'									=> 'boolean',
-					'title'									=> 'Enable OWA ',
-					'page_name'								=> 'owa-wordpress',
-					'section'								=> 'general',
-					'description'							=> 'Enable OWA.',
-					'label_for'								=> 'Enable OWA.',
-					'error_message'							=> 'You must select On or Off.'		
 				)				
 			),
 			
@@ -894,24 +910,9 @@ class owaWp_plugin extends module {
 					'page_name'								=> 'owa-wordpress',
 					'section'								=> 'general',
 					'description'							=> 'An application password from your OWA 2.x server (My Preferences &gt; Application Passwords). A read-only one is enough. OWA refuses it over plain http unless the server allows that.',
+					'help_url'								=> owaWp\server::APP_PASSWORDS_URL,
 					'label_for'								=> 'Application password',
 					'length'								=> 60,
-					'error_message'							=> ''		
-				)				
-			),
-			
-			'owaEndpoint'			=> array(
-			
-				'default_value'							=> '',
-				'field'									=> array(
-					'type'									=> 'url',
-					'title'									=> 'OWA Endpoint',
-					'page_name'								=> 'owa-wordpress',
-					'section'								=> 'general',
-					'description'							=> 'The URL of your OWA instance (e.g. https://owa.example.com/path/to/owa/), the OWA_PUBLIC_URL in its owa-config.php. Saving checks that OWA answers there. Without https:// or http://, https is tried first.',
-					'label_for'								=> 'OWA Endpoint',
-					'length'								=> 70,
-					'endWithSlash'							=> true,
 					'error_message'							=> ''		
 				)				
 			),
@@ -934,6 +935,20 @@ class owaWp_plugin extends module {
 				)				
 			),
 
+			
+			'enable'				=> array(
+			
+				'default_value'							=> true,
+				'field'									=> array(
+					'type'									=> 'boolean',
+					'title'									=> 'Enable OWA ',
+					'page_name'								=> 'owa-wordpress',
+					'section'								=> 'general',
+					'description'							=> 'Enable OWA.',
+					'label_for'								=> 'Enable OWA.',
+					'error_message'							=> 'You must select On or Off.'		
+				)				
+			),
 			
 			'trackClicks'				=> array(
 			
@@ -1031,7 +1046,7 @@ class owaWp_plugin extends module {
 		
 		if ( owaWp\network::isActive() ) {
 			
-			$managed = [ 'owaVersion', 'owaEndpoint', 'appPassword', 'apiKey', 'authKey' ];
+			$managed = [ 'owaEndpoint', 'appPassword', 'apiKey', 'authKey' ];
 			
 			if ( owaWp\network::options()['assignProfiles'] ) {
 				

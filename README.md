@@ -2,7 +2,7 @@
 
 Adds Open Web Analytics (OWA) tracking to WordPress sites and multisite networks.
 
-- OWA 1.x (API key) and 2.x (application password and tracking bundle, beta)
+- OWA 1.x (API key) and 2.x (application password and tracking bundle, beta), detected from the server; the settings page shows only the detected version's settings
 - Multisite network mode for OWA 2.x: one server and password for the network, an Observation Profile and tracking switch per site
 - Fires `owa_wp_tag_changed` when a site's tag changes, so page caches can purge; Proxy Cache Purge does
 

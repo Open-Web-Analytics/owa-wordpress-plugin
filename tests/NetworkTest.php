@@ -211,7 +211,7 @@ class NetworkTest extends TestCase {
 
 		$options = ( new \owaWp_plugin() )->registerOptions();
 
-		foreach ( [ 'owaVersion', 'owaEndpoint', 'appPassword', 'apiKey', 'authKey' ] as $key ) {
+		foreach ( [ 'owaEndpoint', 'appPassword', 'apiKey', 'authKey' ] as $key ) {
 
 			$this->assertTrue( $options[ $key ]['field']['managed'] ?? false, $key );
 			$this->assertStringContainsString( 'owa-wp-network-managed', $options[ $key ]['field']['class'], $key );
@@ -321,6 +321,28 @@ class NetworkTest extends TestCase {
 		$this->assertSame( $before, $this->network );
 		$this->assertSame( 'Not a valid http:// or https:// URL.', $errors['owaEndpoint'] );
 		$this->assertStringStartsWith( 'This looks like a 1.x API key. Network mode needs an OWA 2.x application password', $errors['appPassword'] );
+	}
+
+	public function testANetworkEndpointThatIdentifiesAs1xIsRefused(): void {
+
+		$this->stubBlogs();
+		$this->owaServer( self::owa1Answer() );
+
+		[ $saved, $errors ] = network::save( [ 'owaEndpoint' => 'https://owa1.example.com/', 'appPassword' => self::TOKEN ], $this->networkPlugin() );
+
+		$this->assertNull( $saved );
+		$this->assertSame( [], $this->network );
+		$this->assertStringStartsWith( 'This is an OWA 1.x server. Network mode needs OWA 2.x', $errors['owaEndpoint'] );
+	}
+
+	public function testANetworkEndpointThatCannotBeIdentifiedIsSaved(): void {
+
+		$this->stubBlogs();
+		$this->owaServer( new \WP_Error( 'http_request_failed', 'cURL error 28: timed out' ) );
+
+		[ $saved ] = network::save( [ 'owaEndpoint' => 'https://owa.example.com/', 'appPassword' => self::TOKEN ], $this->networkPlugin() );
+
+		$this->assertSame( 'https://owa.example.com/', $saved['owaEndpoint'] );
 	}
 
 	public function testTheApplicationPasswordIsKeptUnlessReplacedOrCleared(): void {

@@ -69,3 +69,12 @@
 	width: 1%;
 	white-space: nowrap;
 }
+
+/* under the OWA Endpoint: the version found there */
+.owa-wp-server {
+	margin: 8px 0 0;
+}
+
+.owa-wp-server .components-button.is-link {
+	vertical-align: baseline;
+}

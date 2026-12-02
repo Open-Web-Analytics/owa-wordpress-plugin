@@ -6,15 +6,17 @@ use owaWp\Tests\TestCase;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * The two things the plugin needs from a live OWA server: the tracker served
- * at the path the tag loads, and the signed GET /base/v1/sites behind the
- * Website ID picker.
+ * What the plugin needs from a live OWA 1.x server: the tracker served at the
+ * path the tag loads, the signed GET /base/v1/sites behind the Website ID
+ * picker, and an answer to the version probe that identifies it as 1.x.
  *
- * CI installs OWA (a release, or the v2 branch built from source) and sets OWA_URL, OWA_API_KEY, OWA_AUTH_KEY and
+ * CI installs an OWA 1.x release from its tarball and sets OWA_URL, OWA_API_KEY, OWA_AUTH_KEY and
  * OWA_SITE_ID; without them these tests are skipped.
  */
 #[Group( 'owa1' )]
 class OwaServerTest extends TestCase {
+
+	use RealHttp;
 
 	protected function setUp(): void {
 
@@ -69,6 +71,13 @@ class OwaServerTest extends TestCase {
 		$this->assertArrayHasKey( getenv( 'OWA_SITE_ID' ), $sites );
 		$this->assertSame( getenv( 'OWA_SITE_ID' ), $sites[ getenv( 'OWA_SITE_ID' ) ]['siteId'] );
 		$this->assertStringContainsString( 'wp.example.test', $sites[ getenv( 'OWA_SITE_ID' ) ]['label'] );
+	}
+
+	public function testTheServerIdentifiesAs1x(): void {
+
+		$this->realWpRemoteGet();
+
+		$this->assertSame( [ 'version' => 1, 'reason' => '' ], \owaWp\server::probe( getenv( 'OWA_URL' ) ) );
 	}
 
 	public function testWrongAuthKeyIsReportedUnderThePicker(): void {

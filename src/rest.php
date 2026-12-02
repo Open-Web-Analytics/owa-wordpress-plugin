@@ -40,6 +40,11 @@ class rest {
 			[ 'methods' => 'POST', 'callback' => fn( $request ) => self::saveSettings( $plugin, (array) $request->get_json_params() ), 'permission_callback' => $site ],
 		] );
 
+		// "Check again": which OWA version the saved endpoint runs
+		register_rest_route( self::NAMESPACE, '/server', [
+			[ 'methods' => 'POST', 'callback' => fn() => self::checkServer( $plugin ), 'permission_callback' => $site ],
+		] );
+
 		register_rest_route( self::NAMESPACE, '/sites', [
 			[ 'methods' => 'GET', 'callback' => fn() => self::sitesPayload( $plugin ), 'permission_callback' => $site ],
 		] );
@@ -76,6 +81,7 @@ class rest {
 					fn( $text ) => html_entity_decode( (string) $text, ENT_QUOTES, 'UTF-8' ),
 					array_filter( [ 'title' => $field['title_v2'] ?? '', 'description' => $field['description_v2'] ?? '' ] )
 				),
+				'helpUrl'     => (string) ( $field['help_url'] ?? '' ),
 				'section'     => $field['section'] ?? 'general',
 				'version'     => $field['owa_version'] ?? null,
 				'options'     => self::choices( $field['options'] ?? [] ),
@@ -106,8 +112,10 @@ class rest {
 			'secrets'        => $secrets,
 			'sections'       => $sections,
 			'network'        => [ 'active' => network::isActive(), 'note' => $plugin->getNetworkNote() ],
-			// what is left to set up, worded for each version, from the saved settings
-			'notices'        => [ '1' => $plugin->setupNotices( 1 ), '2' => $plugin->setupNotices( 2 ) ],
+			// the version detected at the endpoint decides which fields show
+			'server'         => server::status( $plugin ),
+			// what is left to set up for that version; without one, the server status says it
+			'notices'        => $plugin->getOwaVersion() ? $plugin->setupNotices() : [],
 			'tagSettingsUrl' => $plugin->getOwaVersion() === 2 && $plugin->getOption( 'owaEndpoint' ) && $plugin->getOption( 'siteId' ) ? $plugin->getTagSettingsUrl() : '',
 		];
 	}
@@ -141,6 +149,36 @@ class rest {
 		$stored = is_array( $stored ) ? $stored : [];
 
 		[ $out, $errors ] = self::sanitizeSettings( $plugin->registerOptions(), $input, $stored );
+
+		// a new endpoint, or one not identified yet, is checked for its version
+		if ( ! $errors && ! network::isActive() ) {
+
+			$out['owaVersion'] = server::storedVersion( $stored ?: false );
+
+			if ( server::needsCheck( $stored, (string) ( $out['owaEndpoint'] ?? '' ) ) ) {
+
+				$out = server::applyResult( $out, $out['owaEndpoint'], server::probe( $out['owaEndpoint'] ), time() );
+				set_transient( server::TRANSIENT, $out['owaEndpoint'], DAY_IN_SECONDS );
+			}
+
+			if ( (string) ( $out['owaEndpoint'] ?? '' ) === '' ) {
+
+				$out['owaVersion'] = '';
+			}
+
+			$problem = self::siteIdProblem( $out );
+
+			if ( $problem ) {
+
+				$errors['siteId'] = $problem;
+			}
+		}
+
+		// the upgrade notice asks for an application password
+		if ( (string) ( $out['appPassword'] ?? '' ) !== '' ) {
+
+			unset( $out['owaUpgradeNotice'] );
+		}
 
 		if ( $errors ) {
 
@@ -249,15 +287,42 @@ class rest {
 			}
 		}
 
-		// 2.x loads <siteId>.js, so the ID has to be a file name OWA can publish
-		if ( (string) ( $out['owaVersion'] ?? '1' ) === '2'
-			&& (string) ( $out['siteId'] ?? '' ) !== ''
-			&& ! preg_match( \owaWp_plugin::BUNDLE_SITE_ID_PATTERN, (string) $out['siteId'] ) ) {
+		$problem = self::siteIdProblem( $out );
 
-			$errors['siteId'] = 'OWA 2.x cannot publish a tracking bundle for this Observation Profile.';
+		if ( $problem ) {
+
+			$errors['siteId'] = $problem;
 		}
 
 		return [ $out, $errors ];
+	}
+
+	/**
+	 * Why the stored Website ID cannot be used with the stored version, or ''.
+	 * 2.x loads <siteId>.js, so the ID has to be a file name OWA can publish.
+	 *
+	 * @param array<string, mixed> $out
+	 */
+	public static function siteIdProblem( array $out ) {
+
+		if ( (string) ( $out['owaVersion'] ?? '' ) === '2'
+			&& (string) ( $out['siteId'] ?? '' ) !== ''
+			&& ! preg_match( \owaWp_plugin::BUNDLE_SITE_ID_PATTERN, (string) $out['siteId'] ) ) {
+
+			return 'OWA 2.x cannot publish a tracking bundle for this Observation Profile.';
+		}
+
+		return '';
+	}
+
+	/**
+	 * "Check again": checks the saved endpoint's version now.
+	 */
+	public static function checkServer( $plugin ) {
+
+		server::check( $plugin );
+
+		return self::settingsPayload( $plugin ) + [ 'checked' => true ];
 	}
 
 	/**
