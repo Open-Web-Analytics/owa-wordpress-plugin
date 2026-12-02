@@ -87,7 +87,7 @@ function ServerStatus( { server, onCheck, checking } ) {
 	}
 }
 
-function WebsiteId( { field, value, onChange, sites, payload, version } ) {
+function WebsiteId( { field, value, onChange, sites, payload, values, version } ) {
 	const v2 = version === '2';
 	const text = fieldText( field, version );
 	const options = [ { label: sites.loading ? 'Loading…' : v2 ? 'Select Profile…' : 'Select…', value: '' }, ...sites.choices ];
