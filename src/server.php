@@ -33,8 +33,8 @@ class server {
 	// the screens the upgrade notice shows on
 	const NOTICE_SCREENS = [ 'dashboard', 'plugins', 'toplevel_page_owa-wordpress' ];
 
-	// OWA's documentation of application passwords
-	const APP_PASSWORDS_URL = 'https://github.com/Open-Web-Analytics/Open-Web-Analytics/wiki/v2-Application-Passwords';
+	// OWA's documentation of application passwords (the 2.0 wiki's page name)
+	const APP_PASSWORDS_URL = 'https://github.com/Open-Web-Analytics/Open-Web-Analytics/wiki/Application-Passwords';
 
 	public static function register( $plugin ) {
 

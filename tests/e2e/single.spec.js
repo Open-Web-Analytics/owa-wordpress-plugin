@@ -36,7 +36,7 @@ test( 'the URL comes first, 2.x is detected, its fields save, and pages get the 
 
 	// 2.x's fields only
 	await expect( field( 'Application Password' ) ).toBeVisible();
-	await expect( page.getByRole( 'link', { name: /How to create an application password/ } ) ).toHaveAttribute( 'href', /wiki\/v2-Application-Passwords$/ );
+	await expect( page.getByRole( 'link', { name: /How to create an application password/ } ) ).toHaveAttribute( 'href', /wiki\/Application-Passwords$/ );
 	await expect( field( 'API Key' ) ).toHaveCount( 0 );
 	await expect( field( 'Secret Auth Key' ) ).toHaveCount( 0 );
 	await expect( tab( 'Advanced' ) ).toHaveCount( 0 );
