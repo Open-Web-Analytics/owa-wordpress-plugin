@@ -170,6 +170,17 @@ class ServerTest extends TestCase {
 		$this->assertSame( 'https://owa.example.com/', $this->transients[ server::TRANSIENT ], 'Not checked again today.' );
 	}
 
+	public function testSavingA1xEndpointStores1(): void {
+
+		$this->owaServer( self::owa1Answer() );
+
+		$result = rest::saveSettings( $this->plugin(), [ 'owaEndpoint' => 'https://owa.example.com/' ] );
+
+		$this->assertSame( '1', $this->options['owa_wp']['owaVersion'] );
+		$this->assertSame( '1', $result['server']['version'] );
+		$this->assertArrayNotHasKey( 'owaUpgradeNotice', $this->options['owa_wp'] );
+	}
+
 	public function testSavingAnEndpointThatDoesNotAnswerShowsOnlyTheEndpoint(): void {
 
 		$this->owaServer( self::probeResponse( 503, [], '<html></html>' ) );
@@ -282,6 +293,17 @@ class ServerTest extends TestCase {
 		$this->assertContains( 'https://owa2.example.com/' . server::PROBE_PATH, $urls );
 	}
 
+	public function testCheckingA1xUrlOnAFreshInstallStoresNothing(): void {
+
+		$this->owaServer( self::owa1Answer() );
+
+		$result = rest::checkServer( $this->plugin(), [ 'owaEndpoint' => 'owa.example.com' ] );
+
+		$this->assertFalse( $result['saved'] );
+		$this->assertSame( [ '1', 'https://owa.example.com/', true ], [ $result['server']['version'], $result['server']['url'], $result['server']['identified'] ] );
+		$this->assertArrayNotHasKey( 'owa_wp', $this->options );
+	}
+
 	public function testCheckingAUrlWithoutOwaSaysSoUnderTheField(): void {
 
 		Functions\when( 'wp_remote_get' )->justReturn( new \WP_Error( 'http_request_failed', 'cURL error 7' ) );
@@ -387,6 +409,52 @@ class ServerTest extends TestCase {
 		$this->assertSame( '2', $this->options['owa_wp']['owaVersion'] );
 		$this->assertSame( 1, $this->options['owa_wp']['owaUpgradeNotice'] );
 		$this->assertSame( 2, $plugin->getOwaVersion() );
+	}
+
+	public function testAnUpdateAgainstA1xServerKeeps1(): void {
+
+		// never saved a version, the old default: 1
+		$this->options['owa_wp'] = [ 'owaEndpoint' => 'https://owa.example.com/', 'apiKey' => 'k', 'authKey' => 'a', 'siteId' => 'abc123' ];
+		$this->owaServer( self::owa1Answer() );
+
+		Actions\expectDone( \owaWp\cache::TAG_CHANGED )->never();
+
+		server::onAdminInit( $this->plugin() );
+
+		$this->assertSame( OWA_WP_VERSION, $this->options[ server::VERSION_OPTION ] );
+		$this->assertSame( '1', $this->options['owa_wp']['owaVersion'] );
+		$this->assertSame( 1, $this->options['owa_wp']['owaVersionCheck']['version'] );
+		$this->assertArrayNotHasKey( 'owaUpgradeNotice', $this->options['owa_wp'] );
+	}
+
+	public function testAnUpdateOfA2xSiteAgainstA2xServerKeeps2(): void {
+
+		$this->options['owa_wp'] = [ 'owaVersion' => '2', 'owaEndpoint' => 'https://owa.example.com/', 'appPassword' => self::TOKEN, 'siteId' => 'OWA-9b62dc7ce78a6934' ];
+		$this->owaServer( self::owa2Answer() );
+
+		Actions\expectDone( \owaWp\cache::TAG_CHANGED )->never();
+
+		server::onAdminInit( $this->plugin() );
+
+		$this->assertSame( '2', $this->options['owa_wp']['owaVersion'] );
+		$this->assertSame( 2, $this->options['owa_wp']['owaVersionCheck']['version'] );
+		$this->assertArrayNotHasKey( 'owaUpgradeNotice', $this->options['owa_wp'] );
+	}
+
+	public function testAnUpdateOfASiteSetTo2AgainstA1xServerSwitchesTo1(): void {
+
+		// 2.4 let the user choose 2.x for a 1.x server: its tag did not work
+		$this->options['owa_wp'] = [ 'owaVersion' => '2', 'owaEndpoint' => 'https://owa.example.com/', 'siteId' => 'abc123' ];
+		$this->owaServer( self::owa1Answer() );
+
+		Actions\expectDone( \owaWp\cache::TAG_CHANGED )->once();
+
+		$plugin = $this->plugin();
+		server::onAdminInit( $plugin );
+
+		$this->assertSame( '1', $this->options['owa_wp']['owaVersion'] );
+		$this->assertArrayNotHasKey( 'owaUpgradeNotice', $this->options['owa_wp'] );
+		$this->assertSame( 1, $plugin->getOwaVersion() );
 	}
 
 	public function testAnUpdateKeepsTheChosenVersionWhenTheServerIsNotIdentified(): void {
