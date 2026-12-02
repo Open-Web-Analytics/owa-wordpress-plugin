@@ -531,7 +531,7 @@ class NetworkTest extends TestCase {
 		$this->networkMode();
 
 		Functions\when( 'wp_remote_get' )->alias( fn( $url ) => str_starts_with( $url, 'https://owa2.example.com/' )
-			? [ 'response' => [ 'code' => 200 ] ]
+			? ( str_contains( $url, \owaWp\server::PROBE_PATH ) ? self::owa2Answer() : [ 'response' => [ 'code' => 200 ] ] )
 			: new \WP_Error( 'http_request_failed', 'cURL error 7' ) );
 
 		network::save( [ 'owaEndpoint' => 'owa2.example.com' ], $this->networkPlugin() );

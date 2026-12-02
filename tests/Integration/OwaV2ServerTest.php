@@ -104,8 +104,8 @@ class OwaV2ServerTest extends TestCase {
 	}
 
 	/**
-	 * OWA 2.x answers the probe's invalid token with 401 and a Bearer
-	 * challenge, also where anonymous visitors may list sites.
+	 * OWA 2.x answers the probe's invalid token with its envelope and a
+	 * Bearer challenge.
 	 */
 	public function testTheServerIdentifiesAs2x(): void {
 

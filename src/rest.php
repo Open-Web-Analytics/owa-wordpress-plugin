@@ -40,9 +40,9 @@ class rest {
 			[ 'methods' => 'POST', 'callback' => fn( $request ) => self::saveSettings( $plugin, (array) $request->get_json_params() ), 'permission_callback' => $site ],
 		] );
 
-		// "Check again": which OWA version the saved endpoint runs
+		// Check: which OWA version the endpoint in the field runs
 		register_rest_route( self::NAMESPACE, '/server', [
-			[ 'methods' => 'POST', 'callback' => fn() => self::checkServer( $plugin ), 'permission_callback' => $site ],
+			[ 'methods' => 'POST', 'callback' => fn( $request ) => self::checkServer( $plugin, (array) $request->get_json_params() ), 'permission_callback' => $site ],
 		] );
 
 		register_rest_route( self::NAMESPACE, '/sites', [
@@ -157,7 +157,7 @@ class rest {
 
 			if ( server::needsCheck( $stored, (string) ( $out['owaEndpoint'] ?? '' ) ) ) {
 
-				$out = server::applyResult( $out, $out['owaEndpoint'], server::probe( $out['owaEndpoint'] ), time() );
+				$out = server::applyResult( $out, $out['owaEndpoint'], server::probe( $out['owaEndpoint'] ), time(), (string) ( $stored['owaEndpoint'] ?? '' ) );
 				set_transient( server::TRANSIENT, $out['owaEndpoint'], DAY_IN_SECONDS );
 			}
 
@@ -316,13 +316,50 @@ class rest {
 	}
 
 	/**
-	 * "Check again": checks the saved endpoint's version now.
+	 * Check: which OWA version the endpoint in the field runs. The saved
+	 * endpoint is checked and the result stored, as the daily check does
+	 * (saved: true). Any other is found and probed and nothing is stored: the
+	 * save that follows checks it again (saved: false). Either way the
+	 * server status for that endpoint is returned, its url as it would be
+	 * stored.
+	 *
+	 * @param array<string, mixed> $input owaEndpoint: what the field holds; the saved endpoint when left out
+	 * @return array{saved: bool, server: array<string, mixed>|null, error?: string, notices?: list<string>, tagSettingsUrl?: string}
 	 */
-	public static function checkServer( $plugin ) {
+	public static function checkServer( $plugin, array $input = [] ) {
 
-		server::check( $plugin );
+		$saved = (string) $plugin->getOption( 'owaEndpoint' );
+		$typed = array_key_exists( 'owaEndpoint', $input ) ? trim( (string) $input['owaEndpoint'] ) : $saved;
 
-		return self::settingsPayload( $plugin ) + [ 'checked' => true ];
+		[ $url, $problem ] = self::normalizeEndpoint( $typed, $saved );
+
+		if ( network::isActive() || ( $url !== '' && $url === $saved ) ) {
+
+			server::check( $plugin );
+			$payload = self::settingsPayload( $plugin );
+
+			return [ 'saved' => true, 'server' => $payload['server'], 'notices' => $payload['notices'], 'tagSettingsUrl' => $payload['tagSettingsUrl'] ];
+		}
+
+		// not a URL, or no OWA there: said under the field, as a save says it
+		if ( $url === '' ) {
+
+			return [ 'saved' => false, 'server' => null, 'error' => $problem !== '' ? $problem : __( 'Enter the URL of your OWA server.', 'open-web-analytics' ) ];
+		}
+
+		$result = server::probe( $url );
+
+		return [
+			'saved'  => false,
+			'server' => [
+				'version'    => $result['version'] ? (string) $result['version'] : '',
+				'url'        => $url,
+				'identified' => $result['version'] > 0,
+				'reason'     => (string) $result['reason'],
+				'checkedAt'  => time(),
+				'network'    => false,
+			],
+		];
 	}
 
 	/**

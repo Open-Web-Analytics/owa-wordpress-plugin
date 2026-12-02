@@ -755,7 +755,7 @@ class owaWp_plugin extends module {
 			
 			return [ $this->getOption( 'owaEndpoint' )
 				/* translators: %s: the OWA Endpoint URL */
-				? sprintf( __( 'No OWA server could be identified at %s. Check the OWA Endpoint under OWA > Settings.', 'open-web-analytics' ), $this->getOption( 'owaEndpoint' ) )
+				? sprintf( __( 'The OWA server at %s did not answer. Check the OWA Endpoint under OWA > Settings.', 'open-web-analytics' ), $this->getOption( 'owaEndpoint' ) )
 				: __( 'Enter the URL of your OWA server as the OWA Endpoint under OWA > Settings.', 'open-web-analytics' ) ];
 		}
 		

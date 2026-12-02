@@ -1,6 +1,7 @@
-// A single-site WordPress: setup starts with the OWA server's URL, the
-// version found there decides which settings show (2.x here: an application
-// password), and public pages get the 2.x bundle tag.
+// A single-site WordPress: setup starts with checking the OWA server's URL,
+// the version found there decides which settings show (2.x here: an
+// application password), Save Changes appears once the password is entered,
+// and public pages get the 2.x bundle tag.
 const { test, expect } = require( '@playwright/test' );
 const { env, docShot, login, notice, shot } = require( './helpers' );
 
@@ -16,7 +17,8 @@ test( 'the URL comes first, 2.x is detected, its fields save, and pages get the 
 
 	// a fresh install knows no version: only the URL is asked for, and no version switch exists
 	await expect( field( 'OWA Endpoint' ) ).toBeVisible();
-	await expect( page.getByText( 'Enter the URL of your OWA server and save.' ) ).toBeVisible();
+	await expect( page.getByText( 'Enter the URL of your OWA server and check it.' ) ).toBeVisible();
+	await expect( save ).toHaveCount( 0 );
 	for ( const label of [ 'API Key', 'Secret Auth Key', 'Application Password', 'Enable OWA', '1.x', '2.x (beta)' ] ) {
 		await expect( field( label ) ).toHaveCount( 0 );
 	}
@@ -29,8 +31,7 @@ test( 'the URL comes first, 2.x is detected, its fields save, and pages get the 
 	// the endpoint without its scheme or slash: OWA is found over http://, and identified as 2.x
 	const bare = env( 'OWA_URL' ).replace( /^https?:\/\//, '' ).replace( /\/$/, '' );
 	await field( 'OWA Endpoint' ).fill( bare );
-	await save.click();
-	await expect( notice( page, 'Settings saved.' ) ).toBeVisible();
+	await page.getByRole( 'button', { name: 'Check', exact: true } ).click();
 	await expect( field( 'OWA Endpoint' ) ).toHaveValue( env( 'OWA_URL' ) );
 	await expect( page.getByText( 'This is an OWA 2.x server.' ) ).toBeVisible();
 
@@ -41,7 +42,8 @@ test( 'the URL comes first, 2.x is detected, its fields save, and pages get the 
 	await expect( field( 'Secret Auth Key' ) ).toHaveCount( 0 );
 	await expect( tab( 'Advanced' ) ).toHaveCount( 0 );
 	await expect( field( 'Observation Profile' ) ).toHaveCount( 0 );
-	await expect( notice( page, 'Enter your OWA Endpoint and an Application Password to load the list of Observation Profiles from OWA.' ) ).toBeVisible();
+	// nothing is saved until the password is entered
+	await expect( save ).toHaveCount( 0 );
 	await shot( page, testInfo, '02-detected-2x' );
 
 	// the Tracking tab stays, without the options OWA sets on the Profile

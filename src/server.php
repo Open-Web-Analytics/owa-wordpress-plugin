@@ -5,22 +5,29 @@ namespace owaWp;
 /**
  * Which OWA server version the site's endpoint runs: 1 or 2.
  *
- * OWA 2.x answers a REST request carrying an invalid Bearer token with 401 and
- * `WWW-Authenticate: Bearer realm="OWA"`. OWA 1.x ignores the Authorization
- * header and answers with its envelope ({requestId, httpResponse, ...}),
- * without WWW-Authenticate. Anything else does not identify the server.
+ * The probe requests a 2.x route with a deliberately invalid Bearer token.
+ * OWA 2.x answers with its envelope ({data, error}, error a string or null),
+ * and with 401 also `WWW-Authenticate: Bearer`. Either is a positive 2.x
+ * answer. Any other answer is 1.x: 1.14 answers the unknown route with its
+ * own {requestId, httpResponse, ...} envelope, and endpoints that are not
+ * OWA at all are refused before this (rest::normalizeEndpoint).
+ *
+ * No answer (a network error, 408, 429 or 5xx) identifies nothing. The
+ * version found at the same endpoint before is kept; a new endpoint gets none.
  *
  * The result is stored in the site's owa_wp option: owaVersion ('1', '2', or
- * '' before a version is known) and owaVersionCheck (the last check). A check
- * that cannot identify the server keeps the version found before.
+ * '' before a version is known) and owaVersionCheck (the last check).
  */
 class server {
 
 	// the deliberately invalid token the probe sends
 	const PROBE_TOKEN = 'owa-version-probe';
 
-	// under the endpoint: the route both versions serve, as OWA's own rewrite spells it
-	const PROBE_PATH = 'api/index.php?owa_rest_params=base/v1/sites';
+	// under the endpoint: a route only 2.x serves, as OWA's own rewrite spells it
+	const PROBE_PATH = 'api/index.php?owa_rest_params=base/v2/profiles';
+
+	// statuses that are no answer from the server: try again later
+	const NO_ANSWER = [ 408, 429 ];
 
 	// set while the stored endpoint was checked in the last day
 	const TRANSIENT = 'owa_wp_server_checked';
@@ -71,24 +78,19 @@ class server {
 
 		$code = (int) wp_remote_retrieve_response_code( $response );
 
-		if ( self::hasBearerChallenge( wp_remote_retrieve_header( $response, 'www-authenticate' ) ) ) {
+		if ( $code < 200 || $code >= 500 || in_array( $code, self::NO_ANSWER, true ) ) {
 
-			return $code === 401
-				? [ 'version' => 2, 'reason' => '' ]
-				/* translators: %d: an HTTP status code */
-				: [ 'version' => 0, 'reason' => sprintf( __( 'HTTP %d with a Bearer challenge', 'open-web-analytics' ), $code ) ];
-		}
-
-		if ( in_array( $code, [ 200, 401, 403 ], true ) && self::isLegacyEnvelope( (string) wp_remote_retrieve_body( $response ) ) ) {
-
-			return [ 'version' => 1, 'reason' => '' ];
-		}
-
-		return [
-			'version' => 0,
 			/* translators: %d: an HTTP status code */
-			'reason'  => sprintf( __( 'HTTP %d, not an answer from the OWA REST API', 'open-web-analytics' ), $code ),
-		];
+			return [ 'version' => 0, 'reason' => sprintf( __( 'HTTP %d', 'open-web-analytics' ), $code ) ];
+		}
+
+		if ( self::isV2Envelope( (string) wp_remote_retrieve_body( $response ) )
+			|| ( $code === 401 && self::hasBearerChallenge( wp_remote_retrieve_header( $response, 'www-authenticate' ) ) ) ) {
+
+			return [ 'version' => 2, 'reason' => '' ];
+		}
+
+		return [ 'version' => 1, 'reason' => '' ];
 	}
 
 	/**
@@ -111,26 +113,32 @@ class server {
 	}
 
 	/**
-	 * Whether a body is OWA 1.x's REST envelope: a JSON object with requestId
-	 * and httpResponse.
+	 * Whether a body is OWA 2.x's REST envelope: a JSON object with data and
+	 * error, error a string or null, and none of 1.x's requestId.
 	 */
-	public static function isLegacyEnvelope( $body ) {
+	public static function isV2Envelope( $body ) {
 
 		$json = json_decode( $body, true );
 
-		return is_array( $json ) && array_key_exists( 'requestId', $json ) && array_key_exists( 'httpResponse', $json );
+		return is_array( $json )
+			&& array_key_exists( 'data', $json )
+			&& array_key_exists( 'error', $json )
+			&& ( $json['error'] === null || is_string( $json['error'] ) )
+			&& ! array_key_exists( 'requestId', $json );
 	}
 
 	/**
-	 * The stored settings after a check of $endpoint: the version found, or
-	 * the one before when none was found. A server that was 1 and is now 2
-	 * flags the upgrade notice, unless an application password is stored.
+	 * The stored settings after a check of $endpoint: the version found. When
+	 * none was found, the version before if $endpoint is the endpoint it was
+	 * found at ($previous), and none otherwise. A server that was 1 and is
+	 * now 2 flags the upgrade notice, unless an application password is stored.
 	 *
 	 * @param array<string, mixed> $stored the owa_wp option
 	 * @param array{version: int, reason: string} $result
+	 * @param string $previous the endpoint stored before
 	 * @return array<string, mixed>
 	 */
-	public static function applyResult( array $stored, $endpoint, array $result, $now ) {
+	public static function applyResult( array $stored, $endpoint, array $result, $now, $previous ) {
 
 		$before = (string) ( $stored['owaVersion'] ?? '' );
 
@@ -143,7 +151,7 @@ class server {
 
 		if ( $result['version'] === 0 ) {
 
-			$stored['owaVersion'] = $before;
+			$stored['owaVersion'] = (string) $previous === (string) $endpoint ? $before : '';
 
 			return $stored;
 		}
@@ -202,7 +210,7 @@ class server {
 		}
 
 		$result = self::probe( $endpoint );
-		$after = self::applyResult( $stored + [ 'owaVersion' => self::storedVersion( $stored ) ], $endpoint, $result, time() );
+		$after = self::applyResult( $stored + [ 'owaVersion' => self::storedVersion( $stored ) ], $endpoint, $result, time(), $endpoint );
 
 		set_transient( self::TRANSIENT, $endpoint, DAY_IN_SECONDS );
 

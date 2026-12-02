@@ -243,7 +243,8 @@ class RestTest extends TestCase {
 
 	public function testASiteSaveThatLeavesTheTagAlonePurgesNothing(): void {
 
-		$this->stored = [ 'enable' => 1, 'owaEndpoint' => 'https://owa.example.com/', 'siteId' => 'abc123', 'trackNamedUsers' => 1 ];
+		$this->stored = [ 'enable' => 1, 'owaEndpoint' => 'https://owa.example.com/', 'siteId' => 'abc123', 'trackNamedUsers' => 1,
+			'owaVersion' => '1', 'owaVersionCheck' => [ 'url' => 'https://owa.example.com/', 'version' => 1, 'reason' => '', 'at' => 1 ] ];
 
 		$plugin = new \owaWp_plugin();
 		$plugin->reloadOptions();

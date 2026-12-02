@@ -39,10 +39,27 @@ export function setupNotices( payload, values ) {
 }
 
 /**
- * What the page says about the server at the saved endpoint:
+ * The server the page shows: the saved endpoint's (payload.server) while the
+ * field holds the saved URL; else the result of checking what the field
+ * holds ($checked), while it still holds that; else one not checked yet.
+ */
+export function shownServer( payload, values, checked ) {
+	const url = values.owaEndpoint || '';
+	if ( payload.server.network || url === payload.server.url ) {
+		return payload.server;
+	}
+	if ( checked && checked.url === url ) {
+		return checked;
+	}
+	return { version: '', url, identified: false, reason: '', checkedAt: 0, network: false, unchecked: true };
+}
+
+/**
+ * What the page says about the shown server:
  * - "network": the network administrator manages it; nothing is said.
- * - "none": no endpoint saved yet.
- * - "unidentified": an endpoint, and no version was ever found there.
+ * - "none": no URL in the field.
+ * - "unchecked": a URL that is not the saved one and was not checked.
+ * - "unidentified": a URL, and no version was ever found there.
  * - "stale": the last check found no version; the one found before is used.
  * - "identified": the last check found the version shown.
  */
@@ -53,10 +70,38 @@ export function serverState( server ) {
 	if ( ! server.url ) {
 		return 'none';
 	}
+	if ( server.unchecked ) {
+		return 'unchecked';
+	}
 	if ( ! server.version ) {
 		return 'unidentified';
 	}
 	return server.identified ? 'identified' : 'stale';
+}
+
+/**
+ * Whether Save Changes shows. Emptying a saved endpoint can always be saved.
+ * Otherwise the server has to be identified, and for a URL that is not the
+ * saved one (a new setup, or another server) its version's credentials have
+ * to be there, saved or typed.
+ */
+export function canSave( payload, values, secrets, server ) {
+	const url = values.owaEndpoint || '';
+	if ( url === '' ) {
+		return Boolean( payload.server.url );
+	}
+	if ( ! server.version ) {
+		return false;
+	}
+	if ( server.network || url === payload.server.url ) {
+		return true;
+	}
+	return visibleFields( payload.fields, server.version )
+		.filter( ( field ) => field.type === 'secret' || field.type === 'app_password' )
+		.every( ( field ) => {
+			const edit = secrets[ field.key ] || {};
+			return Boolean( edit.value ) || ( Boolean( payload.secrets[ field.key ] ) && ! edit.clear );
+		} );
 }
 
 /** The tabs that have something to show. */

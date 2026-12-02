@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest';
-import { fieldText, isVisible, serverState, setupNotices, showPicker, showTagSettingsLink, visibleFields, visibleSections } from '../../js/lib/fields';
+import { canSave, fieldText, isVisible, serverState, setupNotices, shownServer, showPicker, showTagSettingsLink, visibleFields, visibleSections } from '../../js/lib/fields';
 
 const FIELDS = [
 	{ key: 'owaEndpoint', type: 'url', section: 'general', version: null },
@@ -46,6 +46,50 @@ test( 'what the page says about the server', () => {
 	expect( serverState( { ...server, version: '', identified: false } ) ).toBe( 'unidentified' );
 	expect( serverState( { ...server, version: '', url: '' } ) ).toBe( 'none' );
 	expect( serverState( { ...server, network: true } ) ).toBe( 'network' );
+} );
+
+const SAVED_2X = { version: '2', url: 'https://owa.example.com/', identified: true, reason: '', checkedAt: 1, network: false };
+const page = ( server, secrets = {} ) => ( { fields: FIELDS, server, secrets } );
+
+test( 'the server shown follows the URL in the field', () => {
+	const payload = page( SAVED_2X );
+	const checked = { ...SAVED_2X, version: '1', url: 'https://owa1.example.com/' };
+
+	expect( shownServer( payload, { owaEndpoint: 'https://owa.example.com/' }, checked ) ).toBe( payload.server );
+	expect( shownServer( payload, { owaEndpoint: 'https://owa1.example.com/' }, checked ) ).toBe( checked );
+	expect( serverState( shownServer( payload, { owaEndpoint: 'https://owa1.example.com/x' }, checked ) ) ).toBe( 'unchecked' );
+	expect( serverState( shownServer( page( { ...SAVED_2X, url: '', version: '' } ), { owaEndpoint: '' }, null ) ) ).toBe( 'none' );
+	expect( shownServer( page( { ...SAVED_2X, network: true } ), { owaEndpoint: 'typed' }, null ).network ).toBe( true );
+} );
+
+test( 'a fresh install saves once the server is identified and its credentials are entered', () => {
+	const payload = page( { version: '', url: '', identified: false, reason: '', checkedAt: 0, network: false }, { apiKey: false, authKey: false, appPassword: false } );
+	const values = { owaEndpoint: 'https://owa.example.com/' };
+
+	expect( canSave( payload, { owaEndpoint: '' }, {}, shownServer( payload, { owaEndpoint: '' }, null ) ) ).toBe( false );
+	expect( canSave( payload, values, {}, shownServer( payload, values, null ) ) ).toBe( false );
+
+	const v2 = shownServer( payload, values, SAVED_2X );
+	expect( canSave( payload, values, {}, v2 ) ).toBe( false );
+	expect( canSave( payload, values, { appPassword: { value: 'A'.repeat( 44 ), clear: false } }, v2 ) ).toBe( true );
+
+	const v1 = shownServer( payload, values, { ...SAVED_2X, version: '1' } );
+	expect( canSave( payload, values, { apiKey: { value: 'k' } }, v1 ) ).toBe( false );
+	expect( canSave( payload, values, { apiKey: { value: 'k' }, authKey: { value: 'a' } }, v1 ) ).toBe( true );
+	expect( canSave( payload, values, {}, { ...v1, version: '', identified: false, reason: 'HTTP 503' } ) ).toBe( false );
+} );
+
+test( 'the saved server saves without new credentials; another needs its own', () => {
+	const payload = page( { ...SAVED_2X, version: '1' }, { apiKey: true, authKey: true, appPassword: false } );
+	const saved = { owaEndpoint: 'https://owa.example.com/' };
+	const moved = { owaEndpoint: 'https://owa2.example.com/' };
+
+	expect( canSave( payload, saved, {}, payload.server ) ).toBe( true );
+	expect( canSave( { ...payload, server: SAVED_2X }, saved, {}, SAVED_2X ), 'Upgraded to 2.x, no password yet.' ).toBe( true );
+	expect( canSave( payload, moved, {}, { ...SAVED_2X, url: moved.owaEndpoint, version: '1' } ), 'The saved 1.x keys.' ).toBe( true );
+	expect( canSave( payload, moved, { apiKey: { clear: true } }, { ...SAVED_2X, url: moved.owaEndpoint, version: '1' } ) ).toBe( false );
+	expect( canSave( payload, moved, {}, { ...SAVED_2X, url: moved.owaEndpoint } ), 'A 2.x server needs a password.' ).toBe( false );
+	expect( canSave( payload, { owaEndpoint: '' }, {}, shownServer( payload, { owaEndpoint: '' }, null ) ), 'Emptying the endpoint.' ).toBe( true );
 } );
 
 test( 'a field the network manages is hidden unless shown read-only', () => {

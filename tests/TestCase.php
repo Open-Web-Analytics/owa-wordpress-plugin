@@ -36,8 +36,8 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 			'is_customize_preview'     => false,
 			'is_multisite'             => false,
 			'get_current_screen'       => fn() => null,
-			// an OWA server at every endpoint: saving one asks for its tracker
-			'wp_remote_get'            => fn() => [ 'response' => [ 'code' => 200 ] ],
+			// an OWA 2.x server at every endpoint: saving one asks for its tracker and its version
+			'wp_remote_get'            => fn( $url = '' ) => str_contains( (string) $url, \owaWp\server::PROBE_PATH ) ? self::owa2Answer() : [ 'response' => [ 'code' => 200 ] ],
 			'is_wp_error'              => fn( $thing ) => $thing instanceof \WP_Error,
 			'wp_remote_retrieve_response_code' => fn( $response ) => $response['response']['code'] ?? '',
 			'wp_remote_retrieve_header' => fn( $response, $name ) => $response['headers'][ $name ] ?? '',
@@ -90,10 +90,10 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 	protected static function owa2Answer(): array {
 
 		return self::probeResponse( 401, [ 'www-authenticate' => 'Bearer realm="OWA"' ],
-			'{"requestId":"1","httpResponse":{"status_code":401},"error":[{"headline":"Not authenticated."}],"data":null}' );
+			'{"data":null,"error":"Check the API credentials or this user\'s permissions."}' );
 	}
 
-	/** What OWA 1.x answers the probe when anonymous visitors may not list sites. */
+	/** What OWA 1.14 answers the probe: its envelope (401 for a route it does not have). */
 	protected static function owa1Answer( int $code = 401 ): array {
 
 		return self::probeResponse( $code, [],

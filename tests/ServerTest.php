@@ -44,41 +44,38 @@ class ServerTest extends TestCase {
 
 	// ---- the probe ------------------------------------------------------------
 
-	public function testOwa2IsA401WithABearerChallenge(): void {
+	public function testOwa2IsItsEnvelopeOrA401WithABearerChallenge(): void {
 
 		$this->assertSame( [ 'version' => 2, 'reason' => '' ], server::classify( self::owa2Answer() ) );
+		$this->assertSame( 2, server::classify( self::probeResponse( 401, [], '{"data":null,"error":"Check the API credentials or this user\'s permissions."}' ) )['version'], 'A proxy removed the challenge.' );
+		$this->assertSame( 2, server::classify( self::probeResponse( 401, [ 'www-authenticate' => 'Bearer realm="OWA"' ], '<html>401</html>' ) )['version'], 'A proxy replaced the body.' );
+		$this->assertSame( 2, server::classify( self::probeResponse( 200, [], '{"data":[{"profileId":"OWA-1"}],"error":null}' ) )['version'], 'Anonymous visitors may list Profiles.' );
 	}
 
-	public function testOwa1IsItsEnvelopeWithoutAChallenge(): void {
+	public function testAnyOtherAnswerIs1x(): void {
 
-		$this->assertSame( 1, server::classify( self::owa1Answer( 401 ) )['version'], 'Anonymous visitors may not list sites.' );
+		$this->assertSame( [ 'version' => 1, 'reason' => '' ], server::classify( self::owa1Answer( 401 ) ), '1.14 answers the unknown route.' );
 		$this->assertSame( 1, server::classify( self::owa1Answer( 403 ) )['version'] );
-		$this->assertSame( 1, server::classify( self::owa1Answer( 200 ) )['version'], 'A public install lists them.' );
+		$this->assertSame( 1, server::classify( self::owa1Answer( 200 ) )['version'] );
+		$this->assertSame( 1, server::classify( self::probeResponse( 200, [], '' ) )['version'], 'Before 1.14, an empty answer.' );
+		$this->assertSame( 1, server::classify( self::probeResponse( 404, [ 'content-type' => 'text/html' ], '<html><body>Not Found</body></html>' ) )['version'] );
+		$this->assertSame( 1, server::classify( self::probeResponse( 200, [ 'www-authenticate' => 'Bearer realm="OWA"' ], '{}' ) )['version'], 'A challenge without the 401.' );
+		$this->assertSame( 1, server::classify( self::probeResponse( 401, [ 'www-authenticate' => 'Basic realm="staging"' ], '<html>401</html>' ) )['version'], 'A proxy\'s login.' );
+		$this->assertSame( 1, server::classify( self::probeResponse( 200, [], '{"data":[]}' ) )['version'], 'No error key.' );
+		$this->assertSame( 1, server::classify( self::probeResponse( 200, [], '{"data":null,"error":[{"headline":"x"}]}' ) )['version'], '1.x errors are a list.' );
 	}
 
-	public function testANetworkErrorIdentifiesNothing(): void {
+	public function testNoAnswerIdentifiesNothing(): void {
 
 		$this->assertSame(
 			[ 'version' => 0, 'reason' => 'cURL error 6: Could not resolve host: owa.example.com' ],
 			server::classify( new \WP_Error( 'http_request_failed', 'cURL error 6: Could not resolve host: owa.example.com' ) )
 		);
-	}
 
-	public function testAnHtml404IdentifiesNothing(): void {
+		foreach ( [ 500, 502, 503, 504, 408, 429 ] as $code ) {
 
-		$this->assertSame(
-			[ 'version' => 0, 'reason' => 'HTTP 404, not an answer from the OWA REST API' ],
-			server::classify( self::probeResponse( 404, [ 'content-type' => 'text/html' ], '<html><body>Not Found</body></html>' ) )
-		);
-	}
-
-	public function testOtherAnswersIdentifyNothing(): void {
-
-		$this->assertSame( 0, server::classify( self::probeResponse( 200, [ 'www-authenticate' => 'Bearer realm="OWA"' ], '{}' ) )['version'], 'A challenge without the 401.' );
-		$this->assertSame( 0, server::classify( self::probeResponse( 401, [ 'www-authenticate' => 'Basic realm="staging"' ], '<html>401</html>' ) )['version'], 'A proxy\'s login.' );
-		$this->assertSame( 0, server::classify( self::probeResponse( 404, [], '{"requestId":"1","httpResponse":{"status_code":404}}' ) )['version'], 'The route is missing.' );
-		$this->assertSame( 0, server::classify( self::probeResponse( 200, [], '{"data":[]}' ) )['version'], 'Some other JSON.' );
-		$this->assertSame( 0, server::classify( self::probeResponse( 200, [], '' ) )['version'] );
+			$this->assertSame( [ 'version' => 0, 'reason' => "HTTP $code" ], server::classify( self::probeResponse( $code, [], '<html>down</html>' ) ) );
+		}
 	}
 
 	public function testTheBearerSchemeIsFoundAmongOthers(): void {
@@ -97,7 +94,7 @@ class ServerTest extends TestCase {
 
 		[ $url, $args ] = $requests[0];
 
-		$this->assertSame( 'http://owa.example.com:8080/owa/api/index.php?owa_rest_params=base/v1/sites', $url, 'The stored scheme, unchanged.' );
+		$this->assertSame( 'http://owa.example.com:8080/owa/api/index.php?owa_rest_params=base/v2/profiles', $url, 'The stored scheme, unchanged.' );
 		$this->assertSame( 'Bearer owa-version-probe', $args['headers']['Authorization'] );
 		$this->assertArrayNotHasKey( 'X-API-KEY', $args['headers'] );
 		$this->assertArrayNotHasKey( 'X-SIGNATURE', $args['headers'] );
@@ -117,27 +114,34 @@ class ServerTest extends TestCase {
 
 	public function testACheckThatFindsNothingKeepsTheVersionBefore(): void {
 
-		$stored = server::applyResult( [ 'owaVersion' => '2' ], 'https://owa.example.com/', [ 'version' => 0, 'reason' => 'HTTP 502, not an answer from the OWA REST API' ], 1700000000 );
+		$stored = server::applyResult( [ 'owaVersion' => '2' ], 'https://owa.example.com/', [ 'version' => 0, 'reason' => 'HTTP 502' ], 1700000000, 'https://owa.example.com/' );
 
 		$this->assertSame( '2', $stored['owaVersion'] );
-		$this->assertSame( [ 'url' => 'https://owa.example.com/', 'version' => 0, 'reason' => 'HTTP 502, not an answer from the OWA REST API', 'at' => 1700000000 ], $stored['owaVersionCheck'] );
+		$this->assertSame( [ 'url' => 'https://owa.example.com/', 'version' => 0, 'reason' => 'HTTP 502', 'at' => 1700000000 ], $stored['owaVersionCheck'] );
+	}
+
+	public function testANewEndpointThatDoesNotAnswerHasNoVersion(): void {
+
+		$stored = server::applyResult( [ 'owaVersion' => '1' ], 'https://owa2.example.com/', [ 'version' => 0, 'reason' => 'HTTP 502' ], 1, 'https://owa1.example.com/' );
+
+		$this->assertSame( '', $stored['owaVersion'], 'The version was found at another server.' );
 	}
 
 	public function testA1xServerThatBecomes2xFlagsTheNotice(): void {
 
-		$stored = server::applyResult( [ 'owaVersion' => '1', 'apiKey' => 'k', 'authKey' => 'a' ], 'https://owa.example.com/', [ 'version' => 2, 'reason' => '' ], 1 );
+		$stored = server::applyResult( [ 'owaVersion' => '1', 'apiKey' => 'k', 'authKey' => 'a' ], 'https://owa.example.com/', [ 'version' => 2, 'reason' => '' ], 1, 'https://owa.example.com/' );
 
 		$this->assertSame( '2', $stored['owaVersion'] );
 		$this->assertSame( 1, $stored['owaUpgradeNotice'] );
 		$this->assertSame( [ 'k', 'a' ], [ $stored['apiKey'], $stored['authKey'] ], 'The 1.x keys are kept.' );
 
-		$with_password = server::applyResult( [ 'owaVersion' => '1', 'appPassword' => self::TOKEN ], 'https://owa.example.com/', [ 'version' => 2, 'reason' => '' ], 1 );
+		$with_password = server::applyResult( [ 'owaVersion' => '1', 'appPassword' => self::TOKEN ], 'https://owa.example.com/', [ 'version' => 2, 'reason' => '' ], 1, 'https://owa.example.com/' );
 		$this->assertArrayNotHasKey( 'owaUpgradeNotice', $with_password, 'Nothing to add.' );
 
-		$fresh = server::applyResult( [ 'owaVersion' => '' ], 'https://owa.example.com/', [ 'version' => 2, 'reason' => '' ], 1 );
+		$fresh = server::applyResult( [ 'owaVersion' => '' ], 'https://owa.example.com/', [ 'version' => 2, 'reason' => '' ], 1, 'https://owa.example.com/' );
 		$this->assertArrayNotHasKey( 'owaUpgradeNotice', $fresh, 'Not an upgrade.' );
 
-		$back = server::applyResult( $stored, 'https://owa1.example.com/', [ 'version' => 1, 'reason' => '' ], 1 );
+		$back = server::applyResult( $stored, 'https://owa1.example.com/', [ 'version' => 1, 'reason' => '' ], 1, 'https://owa1.example.com/' );
 		$this->assertArrayNotHasKey( 'owaUpgradeNotice', $back );
 	}
 
@@ -166,16 +170,26 @@ class ServerTest extends TestCase {
 		$this->assertSame( 'https://owa.example.com/', $this->transients[ server::TRANSIENT ], 'Not checked again today.' );
 	}
 
-	public function testSavingAnEndpointThatIsNotIdentifiedShowsOnlyTheEndpoint(): void {
+	public function testSavingAnEndpointThatDoesNotAnswerShowsOnlyTheEndpoint(): void {
 
-		$this->owaServer( self::probeResponse( 404, [], '<html></html>' ) );
+		$this->owaServer( self::probeResponse( 503, [], '<html></html>' ) );
 
 		$result = rest::saveSettings( $this->plugin(), [ 'owaEndpoint' => 'https://owa.example.com/' ] );
 
 		$this->assertTrue( $result['saved'] );
 		$this->assertSame( '', $this->options['owa_wp']['owaVersion'] );
-		$this->assertSame( [ 'version' => '', 'url' => 'https://owa.example.com/', 'identified' => false, 'reason' => 'HTTP 404, not an answer from the OWA REST API', 'checkedAt' => $result['server']['checkedAt'], 'network' => false ], $result['server'] );
+		$this->assertSame( [ 'version' => '', 'url' => 'https://owa.example.com/', 'identified' => false, 'reason' => 'HTTP 503', 'checkedAt' => $result['server']['checkedAt'], 'network' => false ], $result['server'] );
 		$this->assertSame( [], $result['notices'], 'The server status says it.' );
+	}
+
+	public function testMovingToAServerThatDoesNotAnswerDropsTheOldVersion(): void {
+
+		$this->options['owa_wp'] = [ 'owaVersion' => '1', 'owaEndpoint' => 'https://owa1.example.com/', 'siteId' => 'abc123', 'owaVersionCheck' => [ 'url' => 'https://owa1.example.com/', 'version' => 1, 'reason' => '', 'at' => 1 ] ];
+		$this->owaServer( self::probeResponse( 502 ) );
+
+		rest::saveSettings( $this->plugin(), [ 'owaEndpoint' => 'https://owa2.example.com/' ] );
+
+		$this->assertSame( '', $this->options['owa_wp']['owaVersion'], 'No 1.x tag against a server never identified.' );
 	}
 
 	public function testAnUnchangedIdentifiedEndpointIsNotCheckedOnSave(): void {
@@ -221,7 +235,7 @@ class ServerTest extends TestCase {
 	public function testOnTheDashboardAnUnidentifiedServerIsSaidSo(): void {
 
 		$this->assertSame( [ 'Enter the URL of your OWA server as the OWA Endpoint under OWA > Settings.' ], $this->makePlugin( [ 'owaVersion' => '' ] )->setupNotices() );
-		$this->assertSame( [ 'No OWA server could be identified at https://owa.example.com/. Check the OWA Endpoint under OWA > Settings.' ],
+		$this->assertSame( [ 'The OWA server at https://owa.example.com/ did not answer. Check the OWA Endpoint under OWA > Settings.' ],
 			$this->makePlugin( [ 'owaVersion' => '', 'owaEndpoint' => 'https://owa.example.com/' ] )->setupNotices() );
 	}
 
@@ -246,9 +260,49 @@ class ServerTest extends TestCase {
 
 		$result = rest::checkServer( $this->plugin() );
 
-		$this->assertTrue( $result['checked'] );
+		$this->assertTrue( $result['saved'] );
 		$this->assertSame( '2', $result['server']['version'] );
 		$this->assertSame( 'k', $this->options['owa_wp']['apiKey'], 'The 1.x key is not deleted.' );
+	}
+
+	public function testCheckingAnotherUrlStoresNothing(): void {
+
+		$this->options['owa_wp'] = [ 'owaVersion' => '1', 'owaEndpoint' => 'https://owa1.example.com/', 'siteId' => 'abc123' ];
+		$requests = $this->owaServer( self::owa2Answer() );
+
+		Actions\expectDone( \owaWp\cache::TAG_CHANGED )->never();
+
+		$result = rest::checkServer( $this->plugin(), [ 'owaEndpoint' => 'https://owa2.example.com' ] );
+
+		$this->assertFalse( $result['saved'] );
+		$this->assertSame( [ '2', 'https://owa2.example.com/', true ], [ $result['server']['version'], $result['server']['url'], $result['server']['identified'] ], 'The URL as it would be stored.' );
+		$this->assertSame( '1', $this->options['owa_wp']['owaVersion'] );
+		$this->assertSame( 'https://owa1.example.com/', $this->options['owa_wp']['owaEndpoint'] );
+		$urls = array_column( $requests->getArrayCopy(), 0 );
+		$this->assertContains( 'https://owa2.example.com/' . server::PROBE_PATH, $urls );
+	}
+
+	public function testCheckingAUrlWithoutOwaSaysSoUnderTheField(): void {
+
+		Functions\when( 'wp_remote_get' )->justReturn( new \WP_Error( 'http_request_failed', 'cURL error 7' ) );
+
+		$result = rest::checkServer( $this->plugin(), [ 'owaEndpoint' => 'https://nothing.example.com/' ] );
+
+		$this->assertFalse( $result['saved'] );
+		$this->assertNull( $result['server'] );
+		$this->assertStringStartsWith( 'No OWA server found at https://nothing.example.com/', $result['error'] );
+	}
+
+	public function testCheckingTheSavedUrlWithoutItsSlashChecksTheSavedOne(): void {
+
+		$this->options['owa_wp'] = [ 'owaVersion' => '1', 'owaEndpoint' => 'https://owa.example.com/', 'siteId' => 'abc123' ];
+		$this->owaServer( self::owa1Answer() );
+
+		$result = rest::checkServer( $this->plugin(), [ 'owaEndpoint' => 'https://owa.example.com' ] );
+
+		$this->assertTrue( $result['saved'] );
+		$this->assertSame( 'https://owa.example.com/', $result['server']['url'] );
+		$this->assertSame( 1, $this->options['owa_wp']['owaVersionCheck']['version'], 'Stored, as the daily check does.' );
 	}
 
 	public function testTheCheckRouteNeedsManageOptions(): void {
