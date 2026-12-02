@@ -13,6 +13,17 @@
     "@wordpress/scripts": "^36.0.0",
     "vitest": "^5.0.3"
   },
+  "overrides": {
+    "markdownlint-cli": {
+      "js-yaml": "^5.4.1",
+      "smol-toml": "^1.9.0",
+      "minimatch": "^11.0.8"
+    },
+    "katex": "^0.18.2",
+    "serialize-javascript": "^7.0.5",
+    "uuid": "^11.1.1",
+    "websocket-driver": "^0.8.3"
+  },
   "engines": {
     "node": ">=22"
   }
