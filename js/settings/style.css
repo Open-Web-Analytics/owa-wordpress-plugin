@@ -69,3 +69,23 @@
 	width: 1%;
 	white-space: nowrap;
 }
+
+/* under the OWA Endpoint: the version found there */
+.owa-wp-server {
+	margin: 8px 0 0;
+}
+
+.owa-wp-server .owa-wp-check {
+	margin-left: 4px;
+	vertical-align: middle;
+}
+
+.owa-wp-checked-at {
+	color: #646970;
+}
+
+/* Enable OWA: the switch for the whole plugin */
+.owa-wp-field-enable .components-toggle-control__label {
+	font-size: 15px;
+	font-weight: 600;
+}

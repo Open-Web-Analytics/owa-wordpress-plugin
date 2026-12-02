@@ -109,6 +109,11 @@ class admin {
 		$url = plugins_url( 'build/', OWA_WP_PLUGIN_PATH . 'owa-plugin.php' );
 
 		wp_enqueue_script( 'owa-wp-' . $entry, $url . $entry . '.js', $asset['dependencies'], $asset['version'], true );
+
+		if ( function_exists( 'wp_set_script_translations' ) ) {
+
+			wp_set_script_translations( 'owa-wp-' . $entry, 'open-web-analytics' );
+		}
 		wp_enqueue_style( 'wp-components' );
 
 		// both pages import the same stylesheet, which webpack emits once

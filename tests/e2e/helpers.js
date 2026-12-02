@@ -54,10 +54,23 @@ async function docShot( page, number ) {
 	await page.locator( '#wpbody-content' ).screenshot( { path: path.join( dir, `screenshot-${ number }.png` ) } );
 }
 
-/** The OWA site ID (Profile) of a domain, from the OWA database. */
+/** A Profile's row for a domain, from the OWA database; OWA 2.0 stores the bare host. */
+function owaSite( domain ) {
+	const host = domain.replace( /^https?:\/\//, '' );
+	const row = execFileSync( 'mysql', [ '-h', '127.0.0.1', '-uroot', '-proot', 'owa', '-N', '-B', '-e',
+		`SELECT site_id, domain FROM owa_site WHERE domain IN ( '${ domain }', '${ host }' ) LIMIT 1` ] ).toString().trim().split( '\t' );
+	return { id: row[ 0 ] || '', domain: row[ 1 ] || '' };
+}
+
+/** The OWA site ID (Profile) of a domain. */
 function owaSiteId( domain ) {
-	return execFileSync( 'mysql', [ '-h', '127.0.0.1', '-uroot', '-proot', 'owa', '-N', '-B', '-e',
-		`SELECT site_id FROM owa_site WHERE domain = '${ domain }' LIMIT 1` ] ).toString().trim();
+	return owaSite( domain ).id;
+}
+
+/** A Profile's label in the plugin: "site ID – domain (name)", with the domain as OWA stored it. */
+function profileLabel( domain, name ) {
+	const site = owaSite( domain );
+	return `${ site.id } – ${ site.domain } (${ name })`;
 }
 
 /** Runs OWA's CLI in the CI install. */
@@ -70,4 +83,4 @@ function wp( ...args ) {
 	return execFileSync( 'wp', [ `--path=${ env( 'WP_DIR' ) }`, ...args ] ).toString();
 }
 
-module.exports = { env, docShot, login, notice, shot, owaSiteId, owaCli, wp };
+module.exports = { env, docShot, login, notice, shot, owaSiteId, profileLabel, owaCli, wp };

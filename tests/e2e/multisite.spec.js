@@ -3,7 +3,7 @@
 // a reload that brings in a new Profile and a new site, and both ways a site
 // gets its Website ID.
 const { test, expect } = require( '@playwright/test' );
-const { env, docShot, login, notice, shot, owaSiteId, owaCli, wp } = require( './helpers' );
+const { env, docShot, login, notice, shot, owaSiteId, profileLabel, owaCli, wp } = require( './helpers' );
 
 const NETWORK_PAGE = 'http://wp.test/wp-admin/network/admin.php?page=owa-wordpress-network';
 
@@ -20,10 +20,10 @@ test( 'the network configures each site\'s Profile', async ( { page, browser }, 
 
 	await login( page );
 	await page.goto( NETWORK_PAGE );
-	await expect( page.getByLabel( 'OWA Endpoint' ) ).toBeVisible();
+	await expect( page.getByLabel( 'OWA Server Endpoint' ) ).toBeVisible();
 	await shot( page, testInfo, '01-network-empty' );
 
-	await page.getByLabel( 'OWA Endpoint' ).fill( env( 'OWA_URL' ) );
+	await page.getByLabel( 'OWA Server Endpoint' ).fill( env( 'OWA_URL' ) );
 	await page.getByLabel( 'Application Password' ).fill( env( 'OWA_APP_PASSWORD' ) );
 	await page.getByLabel( /Network configures each site's Observation Profile/ ).check();
 	await save.click();
@@ -32,7 +32,7 @@ test( 'the network configures each site\'s Profile', async ( { page, browser }, 
 	// b.wp.test has none, so it keeps its dropdown and has no switch
 	await expect( notice( page, 'Settings saved.' ) ).toBeVisible();
 	await expect( row( page, 'wp.test' ) ).toContainText( main );
-	await expect( row( page, 'a.wp.test' ) ).toContainText( `${ siteA } – https://a.wp.test (Site A)` );
+	await expect( row( page, 'a.wp.test' ) ).toContainText( profileLabel( 'https://a.wp.test', 'Site A' ) );
 	await expect( site( page, 'a.wp.test' ) ).toHaveCount( 0 );
 	await expect( edit( page, 'a.wp.test' ) ).toBeVisible();
 	await expect( tracking( page, 'a.wp.test' ) ).toBeVisible();
@@ -72,7 +72,7 @@ test( 'the network configures each site\'s Profile', async ( { page, browser }, 
 	await save.click();
 	await expect( notice( page, 'Settings saved.' ) ).toBeVisible();
 	// b.wp.test now has a saved Profile: text, Edit and its switch, on
-	await expect( row( page, 'b.wp.test' ) ).toContainText( `${ siteB } – https://b.wp.test (Site B)` );
+	await expect( row( page, 'b.wp.test' ) ).toContainText( profileLabel( 'https://b.wp.test', 'Site B' ) );
 	await expect( site( page, 'b.wp.test' ) ).toHaveCount( 0 );
 	await expect( tracking( page, 'b.wp.test' ) ).toBeChecked();
 	// c.wp.test was saved without a Profile: no longer New, still a dropdown and no switch
@@ -91,7 +91,7 @@ test( 'the network configures each site\'s Profile', async ( { page, browser }, 
 	await expect( notice( page, 'Settings saved.' ) ).toBeVisible();
 	await expect( tracking( page, 'a.wp.test' ) ).not.toBeChecked();
 	await expect( row( page, 'a.wp.test' ) ).toHaveClass( /is-disabled/ );
-	await expect( row( page, 'a.wp.test' ) ).toContainText( `${ siteA } – https://a.wp.test (Site A)` );
+	await expect( row( page, 'a.wp.test' ) ).toContainText( profileLabel( 'https://a.wp.test', 'Site A' ) );
 	await shot( page, testInfo, '05b-site-switched-off' );
 	await page.reload();
 	await expect( tracking( page, 'a.wp.test' ) ).not.toBeChecked();
@@ -102,8 +102,8 @@ test( 'the network configures each site\'s Profile', async ( { page, browser }, 
 	await expect( page.getByLabel( 'Observation Profile', { exact: true } ) ).toBeDisabled();
 	await expect( page.getByLabel( 'Observation Profile', { exact: true } ) ).toHaveValue( siteA );
 	// labelled from OWA's list, though the network has tracking off here
-	await expect( page.getByLabel( 'Observation Profile', { exact: true } ).locator( 'option:checked' ) ).toHaveText( `${ siteA } – https://a.wp.test (Site A)` );
-	await expect( page.getByLabel( 'OWA Endpoint' ) ).toHaveCount( 0 );
+	await expect( page.getByLabel( 'Observation Profile', { exact: true } ).locator( 'option:checked' ) ).toHaveText( profileLabel( 'https://a.wp.test', 'Site A' ) );
+	await expect( page.getByLabel( 'OWA Server Endpoint' ) ).toHaveCount( 0 );
 	await expect( page.getByLabel( 'Application Password' ) ).toHaveCount( 0 );
 	await expect( page.getByLabel( '2.x (beta)' ) ).toHaveCount( 0 );
 	await expect( page.getByText( 'configures this site\'s Observation Profile and has tracking on this site turned off' ) ).toBeVisible();
@@ -140,7 +140,7 @@ test( 'each site picks from the Profiles sharing its domain', async ( { page }, 
 
 	// the wp.test family, not www.other.example
 	const labels = await picker.locator( 'option' ).allTextContents();
-	expect( labels.some( ( v ) => v.includes( 'https://a.wp.test' ) ) ).toBe( true );
+	expect( labels.some( ( v ) => v.includes( 'a.wp.test' ) ) ).toBe( true );
 	expect( labels.some( ( v ) => v.includes( 'other.example' ) ) ).toBe( false );
 	await expect( page.getByText( 'The list shows the Observation Profiles that share this site\'s domain.' ) ).toBeVisible();
 	await shot( page, testInfo, '08-site-choice' );
