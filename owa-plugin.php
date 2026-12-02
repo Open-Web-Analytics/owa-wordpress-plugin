@@ -853,10 +853,10 @@ class owaWp_plugin extends module {
 				'default_value'							=> true,
 				'field'									=> array(
 					'type'									=> 'boolean',
-					'title'									=> 'Enable OWA ',
+					'title'									=> 'Enable OWA',
 					'page_name'								=> 'owa-wordpress',
 					'section'								=> 'general',
-					'description'							=> 'Enable OWA.',
+					'description'							=> 'Adds the OWA tracking tag to this website\'s public pages. Turning this off stops tracking and keeps the settings below.',
 					'label_for'								=> 'Enable OWA.',
 					'error_message'							=> 'You must select On or Off.'		
 				)				

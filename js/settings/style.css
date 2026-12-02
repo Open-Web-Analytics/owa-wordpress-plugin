@@ -83,3 +83,15 @@
 .owa-wp-checked-at {
 	color: #646970;
 }
+
+/* Enable OWA: the switch for the whole plugin, drawn larger than the others */
+.owa-wp-field-enable .components-form-toggle {
+	transform: scale( 1.5 );
+	transform-origin: left center;
+	margin-right: 26px;
+}
+
+.owa-wp-field-enable .components-toggle-control__label {
+	font-size: 15px;
+	font-weight: 600;
+}

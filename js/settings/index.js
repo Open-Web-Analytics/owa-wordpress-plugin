@@ -310,7 +310,7 @@ function SettingsPage() {
 					<div className="owa-wp-section">
 						<p className="description">{ tab.description }</p>
 						{ visibleFields( payload.fields, version, tab.name ).map( ( field ) => (
-							<div className="owa-wp-field" key={ field.key }>
+							<div className={ `owa-wp-field owa-wp-field-${ field.key }` } key={ field.key }>
 								<Field
 									field={ field }
 									payload={ payload }
