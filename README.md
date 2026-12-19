@@ -10,7 +10,7 @@ Install it from [WordPress.org](https://wordpress.org/plugins/open-web-analytics
 
 ## Requirements
 
-- WordPress 5.2+
+- WordPress 6.9+
 - PHP 8.2+
 - An OWA server, 1.14 or later
 
