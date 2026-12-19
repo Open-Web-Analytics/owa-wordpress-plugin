@@ -8,6 +8,12 @@ on:
   schedule:
     - cron: '17 6 * * 1'
   workflow_dispatch:
+  # the Release workflow runs all of it first, and reads the WordPress versions
+  workflow_call:
+    outputs:
+      wordpress-versions:
+        description: The WordPress versions the browser tests ran on (tests/e2e/ci/versions.py)
+        value: ${{ jobs.wordpress-versions.outputs.versions }}
 jobs:
   test:
     name: PHP ${{ matrix.php }}
@@ -68,6 +74,8 @@ jobs:
       run: composer install --no-dev --optimize-autoloader --no-interaction --no-progress
     - name: Check the package
       run: bin/check-package.sh
+    - name: The Version header, OWA_WP_VERSION and Stable tag agree
+      run: bin/release.sh --check
 
   # The plugin against a real OWA server: the tracker is served where the tag
   # loads it, GET /base/v1/sites answers the Website ID picker, the version

@@ -1,0 +1,128 @@
+name: Release
+# Releases master: runs CI on it, writes the version into the plugin's files
+# (bin/release.sh), commits and tags that on master, deploys it to
+# WordPress.org, then publishes the GitHub release.
+#
+#   gh workflow run release -f version=2.5.2
+#   gh workflow run release -f version=2.5.2 -f dry-run=true --ref <branch>
+#       CI and the version change only: prints the diff, pushes nothing.
+#
+# Feature PRs add their changelog lines under "= Unreleased =" in README.txt
+# and leave the version alone. "Tested up to" becomes the latest WordPress
+# branch CI ran on, "Requires at least" the oldest (the floor entry).
+#
+# The deploy is a job here, not a workflow on release: published, because a
+# release made with the workflow's own token starts no other workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version to release, e.g. 2.5.2
+        required: true
+        type: string
+      dry-run:
+        description: 'Dry run: CI and the version change, shown, not pushed or deployed'
+        type: boolean
+        default: false
+concurrency:
+  group: release
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  ci:
+    name: CI
+    if: github.ref == 'refs/heads/master' || inputs.dry-run
+    uses: ./.github/workflows/ci.yml
+
+  version:
+    name: Version ${{ inputs.version }}
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.sha }}
+    - name: Write the version
+      env:
+        VERSION: ${{ inputs.version }}
+        WP_VERSIONS: ${{ needs.ci.outputs.wordpress-versions }}
+      run: |
+        # a WordPress version's branch: 7.2 for 7.2 or 7.2.1; nothing for "latest"
+        branch() { grep -oE '^[0-9]+\.[0-9]+' <<< "$1" || true; }
+        tested=$(branch "$(jq -r '.[] | select(.role == "current") | .version' <<< "$WP_VERSIONS")")
+        requires=$(branch "$(jq -r '[.[] | select(.role == "floor" or .role == "prior")] | last | .version // ""' <<< "$WP_VERSIONS")")
+        echo "WordPress: tested up to ${tested:-(unchanged)}, requires at least ${requires:-(unchanged)}"
+        bin/release.sh "$VERSION" ${tested:+--tested-up-to "$tested"} ${requires:+--requires-at-least "$requires"} > "$RUNNER_TEMP/notes.md"
+        cat "$RUNNER_TEMP/notes.md"
+        git diff
+    - name: Commit and tag on master
+      if: ${{ ! inputs.dry-run }}
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        git config user.name 'github-actions[bot]'
+        git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+        git commit -qam "$VERSION"
+        git tag "$VERSION"
+        # fails if master moved since CI ran: run the release again
+        git push --atomic origin "HEAD:refs/heads/master" "refs/tags/$VERSION"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: release-notes
+        path: ${{ runner.temp }}/notes.md
+
+  deploy:
+    name: Deploy to WordPress.org
+    needs: version
+    if: ${{ ! inputs.dry-run }}
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: refs/tags/${{ inputs.version }}
+    - uses: shivammathur/setup-php@v2
+      with:
+        php-version: '8.2'
+        coverage: none
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '24'
+        cache: npm
+    - name: Build the admin pages
+      run: |
+        npm ci --no-audit --no-fund
+        npm run build
+    - name: Install runtime dependencies only
+      run: composer install --no-dev --optimize-autoloader --no-interaction --no-progress
+    - name: Check the package
+      run: |
+        bin/check-package.sh
+        [ "$(bin/release.sh --check)" = "${{ inputs.version }}" ]
+    - name: WordPress Plugin Deploy
+      uses: 10up/action-wordpress-plugin-deploy@stable
+      env:
+        SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+        SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+        SLUG: open-web-analytics
+        # the action takes the version from the ref otherwise, here master
+        VERSION: ${{ inputs.version }}
+
+  github-release:
+    name: GitHub release
+    needs: deploy
+    if: ${{ ! inputs.dry-run }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+    - uses: actions/download-artifact@v4
+      with:
+        name: release-notes
+    - name: Publish
+      env:
+        GH_TOKEN: ${{ github.token }}
+        VERSION: ${{ inputs.version }}
+      run: gh release create "$VERSION" -R "$GITHUB_REPOSITORY" --verify-tag --title "$VERSION" --notes-file notes.md
