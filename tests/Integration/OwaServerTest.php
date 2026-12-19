@@ -29,6 +29,9 @@ class OwaServerTest extends TestCase {
 				$this->markTestSkipped( "$name is not set; these tests need a running OWA server." );
 			}
 		}
+
+		// the client and the version probe both go through wp_remote_get()
+		$this->realWpRemoteGet();
 	}
 
 	private function plugin( array $options = [] ): \owaWp_plugin {
@@ -40,7 +43,7 @@ class OwaServerTest extends TestCase {
 			'siteId'      => '',
 		] );
 
-		$plugin->initOwaSdk();
+		$plugin->initOwaClient();
 
 		return $plugin;
 	}
@@ -74,8 +77,6 @@ class OwaServerTest extends TestCase {
 	}
 
 	public function testTheServerIdentifiesAs1x(): void {
-
-		$this->realWpRemoteGet();
 
 		$this->assertSame( [ 'version' => 1, 'reason' => '' ], \owaWp\server::probe( getenv( 'OWA_URL' ) ) );
 	}

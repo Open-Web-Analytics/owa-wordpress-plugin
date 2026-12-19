@@ -3,6 +3,11 @@ on:
   pull_request:
   push:
     branches: [master]
+  # OWA changes without the plugin changing: the integration job checks the
+  # REST contract against the newest releases and master every week
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
 jobs:
   test:
     name: PHP ${{ matrix.php }}
@@ -65,8 +70,10 @@ jobs:
       run: bin/check-package.sh
 
   # The plugin against a real OWA server: the tracker is served where the tag
-  # loads it, GET /base/v1/sites answers the Website ID picker, and the version
-  # probe identifies the server.
+  # loads it, GET /base/v1/sites answers the Website ID picker, the version
+  # probe identifies the server, and the REST contract the plugin's client
+  # assumes still holds (tests/Integration/RestContract*Test.php).
+  # latest-<prefix> resolves to the newest release whose tag starts with it.
   integration:
     name: OWA ${{ matrix.owa }}
     runs-on: ubuntu-latest
@@ -77,6 +84,12 @@ jobs:
           - owa: '1.14.0'
             release: '1.14.0'
             groups: 'owa1'
+          - owa: 'latest 1.14'
+            release: 'latest-1.14.'
+            groups: 'owa1'
+          - owa: 'latest 2.x'
+            release: 'latest-2.'
+            groups: 'owa2'
           - owa: 'master'
             branch: 'master'
             # 2.x refuses the 1.x keys: the bundle tag and app passwords
@@ -100,9 +113,24 @@ jobs:
         coverage: none
     - name: Install dependencies
       run: composer install --no-interaction --no-progress
+    - name: Resolve the OWA release
+      id: owa
+      if: matrix.release != ''
+      env:
+        GH_TOKEN: ${{ github.token }}
+        WANT: ${{ matrix.release }}
+      run: |
+        tag="$WANT"
+        if [[ "$WANT" == latest-* ]]; then
+          tag=$(gh release list -R Open-Web-Analytics/Open-Web-Analytics --exclude-drafts --exclude-pre-releases -L 100 --json tagName -q '.[].tagName' \
+            | awk -v p="${WANT#latest-}" 'index($0, p) == 1' | sort -V | tail -1)
+        fi
+        [ -n "$tag" ] || { echo "no OWA release matches $WANT"; exit 1; }
+        echo "OWA release $tag"
+        echo "release=$tag" >> "$GITHUB_OUTPUT"
     - uses: ./.github/actions/owa-server
       with:
-        release: ${{ matrix.release }}
+        release: ${{ steps.owa.outputs.release }}
         branch: ${{ matrix.branch }}
         app-passwords: ${{ contains(matrix.groups, 'owa2') }}
     - name: Integration tests
