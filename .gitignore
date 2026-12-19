@@ -5,3 +5,4 @@
 /playwright-report/
 /screenshots/
 /build/
+__pycache__/
