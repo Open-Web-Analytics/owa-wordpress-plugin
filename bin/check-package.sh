@@ -12,8 +12,8 @@ rsync -rc --exclude-from="$root/.distignore" "$root/" "$out/"
 
 fail=0
 
-for path in owa-plugin.php README.txt src/module.php src/rest.php src/admin.php src/network.php src/server.php \
-            vendor/autoload.php vendor/open-web-analytics/owa-php-sdk/src/sdk.php \
+for path in owa-plugin.php README.txt src/module.php src/rest.php src/admin.php src/network.php src/server.php src/client.php \
+            vendor/autoload.php \
             build/settings.js build/settings.asset.php build/network.js build/network.asset.php build/style-settings.css; do
 	[ -e "$out/$path" ] || { echo "missing from package: $path"; fail=1; }
 done
@@ -27,8 +27,8 @@ if [ -n "$shipped" ]; then
 	fail=1
 fi
 
-if ! php -r 'require $argv[1] . "/vendor/autoload.php"; exit( class_exists( "OwaSdk\\sdk" ) ? 0 : 1 );' "$out"; then
-	echo "the packaged autoloader does not load the SDK"
+if ! php -r 'require $argv[1] . "/vendor/autoload.php"; exit( class_exists( "owaWp\\client" ) ? 0 : 1 );' "$out"; then
+	echo "the packaged autoloader does not load the plugin's classes"
 	fail=1
 fi
 

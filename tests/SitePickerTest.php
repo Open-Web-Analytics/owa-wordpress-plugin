@@ -6,7 +6,7 @@ namespace owaWp\Tests;
 class SitePickerTest extends TestCase {
 
 	/**
-	 * A plugin whose SDK answers GET /base/v1/sites with $rows (null = failed).
+	 * A plugin whose client answers GET /base/v1/sites with $rows (null = failed).
 	 */
 	private function pluginListing( ?array $rows, array $errors = [], string $saved = '' ): \owaWp_plugin {
 
@@ -26,12 +26,7 @@ class SitePickerTest extends TestCase {
 			public function getLastErrors(): array { return $this->errors; }
 		};
 
-		$plugin->owaSdk = new class( $client ) {
-
-			public function __construct( private object $client ) {}
-
-			public function createSites(): object { return $this->client; }
-		};
+		$plugin->owaClient = $client;
 
 		return $plugin;
 	}
