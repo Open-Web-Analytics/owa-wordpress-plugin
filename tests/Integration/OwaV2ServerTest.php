@@ -30,6 +30,9 @@ class OwaV2ServerTest extends TestCase {
 				$this->markTestSkipped( "$name is not set; these tests need a running OWA v2 server." );
 			}
 		}
+
+		// the client and the version probe both go through wp_remote_get()
+		$this->realWpRemoteGet();
 	}
 
 	private function plugin( array $options = [] ): \owaWp_plugin {
@@ -49,7 +52,7 @@ class OwaV2ServerTest extends TestCase {
 			'siteId'      => getenv( 'OWA_SITE_ID' ),
 		] );
 
-		$plugin->initOwaSdk();
+		$plugin->initOwaClient();
 
 		return $plugin;
 	}
@@ -108,8 +111,6 @@ class OwaV2ServerTest extends TestCase {
 	 * Bearer challenge.
 	 */
 	public function testTheServerIdentifiesAs2x(): void {
-
-		$this->realWpRemoteGet();
 
 		$this->assertSame( [ 'version' => 2, 'reason' => '' ], \owaWp\server::probe( getenv( 'OWA_URL' ) ) );
 	}

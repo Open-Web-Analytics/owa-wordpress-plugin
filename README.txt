@@ -82,6 +82,11 @@ Application passwords are sent only over https. To use an http OWA server, turn 
 
 == Changelog ==
 
+= 2.5.1 =
+
+* The OWA PHP SDK is no longer bundled. The plugin lists the Observation Profiles or Website IDs from OWA itself, through the WordPress HTTP API, so the site's proxy settings, CA certificates and `http_request_args` filters apply to those requests. The `owa_wp_sdk_config` filter still sets `allow_insecure_app_password`.
+* The Observation Profile and Website ID lists are requested as `api/index.php?owa_rest_params=base/v1/sites`, the form the version check already uses, so they load on OWA servers without the `api/` rewrite rule (nginx, or Apache without `.htaccess`).
+
 = 2.5.0 =
 
 * The OWA Server Version setting is gone. The plugin detects the version at the OWA Server Endpoint and shows only that version's settings; until a version is detected, only the OWA Server Endpoint and Check. It checks with Check, when the endpoint is saved, and once a day on admin page loads. If the server does not answer, the version found there before is kept and the page says so.

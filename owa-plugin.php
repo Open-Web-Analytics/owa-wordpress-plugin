@@ -5,7 +5,7 @@ Plugin Name: Open Web Analytics
 Plugin URI: http://www.openwebanalytics.com
 Description: This plugin enables Wordpress blog owners to use the Open Web Analytics Framework.
 Author: Peter Adams
-Version: 2.5.0
+Version: 2.5.1
 Requires at least: 5.2
 Requires PHP: 8.2
 Author URI: http://www.openwebanalytics.com
@@ -40,7 +40,7 @@ define('OWA_WP_PLUGIN_PATH', plugin_dir_path( __FILE__ ) );
 
 // the plugin version (the header's), for the migration run after an update
 if ( ! defined( 'OWA_WP_VERSION' ) ) {
-	define( 'OWA_WP_VERSION', '2.5.0' );
+	define( 'OWA_WP_VERSION', '2.5.1' );
 }
 
 
@@ -69,8 +69,8 @@ class owaWp_plugin extends module {
 	// plugin options
 	var $options = [];
 	
-	// SDK singleton
-	var $owaSdk = '';
+	// the REST client (owaWp\client), once credentials are set
+	var $owaClient = null;
 	
 	var $adminMsgs = [];
 	
@@ -140,9 +140,9 @@ class owaWp_plugin extends module {
 		// setup plugin options
 		$this->initOptions();
 		
-		// the SDK serves the Website ID list on the settings page, which a
+		// the client serves the Website ID list on the settings page, which a
 		// site with tracking off needs too
-		$this->initOwaSdk();
+		$this->initOwaClient();
 		
 		// register WordPress hooks and filters
 		
@@ -397,14 +397,14 @@ class owaWp_plugin extends module {
 	}
 	
 	/**
-	 * Reads the options again, after they are saved, and the SDK with them.
+	 * Reads the options again, after they are saved, and the client with them.
 	 */
 	function reloadOptions() {
 		
 		$this->options = [];
-		$this->owaSdk = '';
+		$this->owaClient = null;
 		$this->initOptions();
-		$this->initOwaSdk();
+		$this->initOwaClient();
 	}
 	
 	/**
@@ -443,12 +443,7 @@ class owaWp_plugin extends module {
 		
 		$network = owaWp\network::options();
 		
-		$config = apply_filters( 'owa_wp_sdk_config', [
-			'credentials'   => [ 'app_password' => $network['appPassword'] ],
-			'instance_url'  => $network['owaEndpoint'],
-		] );
-		
-		$client = ( new OwaSdk\sdk( $config ) )->createSites();
+		$client = owaWp\client::make( $network['owaEndpoint'], [ 'app_password' => $network['appPassword'] ] );
 		$sites = $client->listSites();
 		
 		$this->lastSitesError = is_array( $sites ) ? '' : ( implode( '; ', $client->getLastErrors() ) ?: 'no response' );
@@ -497,7 +492,7 @@ class owaWp_plugin extends module {
 	 *
 	 * @param int|null $version 1 or 2; the saved version by default
 	 */
-	function isOwaSdkReady( $version = null ) {
+	function isOwaClientReady( $version = null ) {
 		
 		$version = $version ?? $this->getOwaVersion();
 		
@@ -519,15 +514,15 @@ class owaWp_plugin extends module {
 		return false;
 	}
 	
-	// init the OWA SDK
-	function initOwaSdk() {
+	// the client for OWA's REST API
+	function initOwaClient() {
 					
-		if ( ! empty( $this->owaSdk ) ) {
+		if ( ! empty( $this->owaClient ) ) {
 			
 			return;
 		}
 		
-		if ( ! $this->isOwaSdkReady() ) {
+		if ( ! $this->isOwaClientReady() ) {
 			
 			return;
 		}
@@ -536,17 +531,7 @@ class owaWp_plugin extends module {
 			? [ 'app_password' => $this->getOption( 'appPassword' ) ]
 			: [ 'api_key' => $this->getOption( 'apiKey' ), 'auth_key' => $this->getOption( 'authKey' ) ];
 		
-		/**
-		 * The OWA SDK's configuration. For example, an install that serves OWA
-		 * over plain http and allows application passwords there can set
-		 * 'allow_insecure_app_password' => true; the SDK refuses otherwise.
-		 */
-		$config = apply_filters( 'owa_wp_sdk_config', [
-			'credentials'   => $credentials,
-			'instance_url'  => $this->getOption( 'owaEndpoint' ),
-		] );
-		
-		$this->owaSdk = new OwaSdk\sdk( $config );
+		$this->owaClient = owaWp\client::make( $this->getOption( 'owaEndpoint' ), $credentials );
 	}
 		
 	/**
@@ -759,7 +744,7 @@ class owaWp_plugin extends module {
 				: __( 'Enter the URL of your OWA server as the OWA Server Endpoint under OWA > Settings.', 'open-web-analytics' ) ];
 		}
 		
-		if ( ! $this->isOwaSdkReady( $version ) ) {
+		if ( ! $this->isOwaClientReady( $version ) ) {
 			
 			$notices[] = $version === 2
 				? 'Enter your OWA Server Endpoint and an Application Password to load the list of Observation Profiles from OWA.'
@@ -770,7 +755,7 @@ class owaWp_plugin extends module {
 		$assigned = owaWp\network::isActive() && owaWp\network::options()['assignProfiles'];
 		
 		// the picker shows once the credentials are in
-		if ( ! $assigned && $this->isOwaSdkReady( $version ) && ! $this->isOwaReadyToTrack( $version ) ) {
+		if ( ! $assigned && $this->isOwaClientReady( $version ) && ! $this->isOwaReadyToTrack( $version ) ) {
 			
 			$notices[] = $version === 2
 				? 'Open Web Analytics requires that you select an Observation Profile before tracking can begin.'
@@ -1122,15 +1107,14 @@ class owaWp_plugin extends module {
 		$this->sitesNotice = '';
 		$this->sitesLoaded = false;
 		
-		if ( $this->isOwaSdkReady() && ! empty( $this->owaSdk ) ) {
+		if ( $this->isOwaClientReady() && ! empty( $this->owaClient ) ) {
 			
-			$sites_client = $this->owaSdk->createSites();
-			$sites = $sites_client->listSites();
+			$sites = $this->owaClient->listSites();
 			$this->sitesLoaded = is_array( $sites );
 			
 			if ( ! is_array( $sites ) ) {
 				
-				$errors = $sites_client->getLastErrors();
+				$errors = $this->owaClient->getLastErrors();
 				$this->sitesNotice = sprintf( 'Could not load the list of %s from OWA: ', $this->getOwaVersion() === 2 ? 'Observation Profiles' : 'websites' ) . ( $errors ? implode( '; ', $errors ) : 'no response' );
 			}
 		}

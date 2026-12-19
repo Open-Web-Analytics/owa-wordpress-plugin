@@ -126,50 +126,50 @@ class OwaV2Test extends TestCase {
 			'Logged-in users are tracked unless excluded.' );
 	}
 
-	public function testTheApplicationPasswordGoesToTheSdk(): void {
+	public function testTheApplicationPasswordIsSentAsBearer(): void {
 
 		$plugin = $this->v2( [ 'appPassword' => self::TOKEN, 'apiKey' => 'legacy-key', 'authKey' => 'legacy-auth' ] );
 
-		$this->assertTrue( $plugin->isOwaSdkReady() );
+		$this->assertTrue( $plugin->isOwaClientReady() );
 
-		$plugin->initOwaSdk();
+		$sent = [];
 
-		$credentials = $plugin->owaSdk->createSites()->getCredentials();
+		Functions\when( 'wp_remote_get' )->alias( function ( $url, $args ) use ( &$sent ) {
+			$sent = $args['headers'];
+			return [ 'response' => [ 'code' => 200 ], 'body' => '{"data":[],"error":null}' ];
+		} );
 
-		$this->assertSame( self::TOKEN, $credentials['app_password'] );
-		$this->assertSame( '', $credentials['api_key'], 'The 1.x keys are not sent in 2.x mode.' );
+		$plugin->initOwaClient();
+		$plugin->getSitesFromOwa();
+
+		$this->assertSame( 'Bearer ' . self::TOKEN, $sent['Authorization'] );
+		$this->assertArrayNotHasKey( 'X-API-KEY', $sent, 'The 1.x keys are not sent in 2.x mode.' );
+		$this->assertArrayNotHasKey( 'X-SIGNATURE', $sent );
 	}
 
 	public function testAnHttpEndpointIsReportedUnderThePicker(): void {
 
+		Functions\expect( 'wp_remote_get' )->never();
+
 		$plugin = $this->v2( [ 'owaEndpoint' => 'http://owa.example.com/', 'appPassword' => self::TOKEN ] );
-		$plugin->initOwaSdk();
+		$plugin->initOwaClient();
 
-		$previous = ini_set( 'error_log', '/dev/null' );
-
-		try {
-
-			$sites = $plugin->getSitesFromOwa();
-
-		} finally {
-
-			ini_set( 'error_log', (string) $previous );
-		}
+		$sites = $plugin->getSitesFromOwa();
 
 		$this->assertSame( [ 'OWA-9b62dc7ce78a6934' ], array_keys( $sites ), 'The saved ID stays selectable.' );
-		$this->assertSame( 'Could not load the list of Observation Profiles from OWA: Application password not sent: instance_url is not https', $plugin->getSitesNotice() );
+		$this->assertSame( 'Could not load the list of Observation Profiles from OWA: Application password not sent: the OWA Server Endpoint is not https', $plugin->getSitesNotice() );
 	}
 
-	public function testTheSdkConfigCanBeFiltered(): void {
+	public function testTheClientConfigCanBeFiltered(): void {
 
 		\Brain\Monkey\Filters\expectApplied( 'owa_wp_sdk_config' )
 			->once()
 			->andReturnUsing( fn( $config ) => $config + [ 'allow_insecure_app_password' => true ] );
 
 		$plugin = $this->v2( [ 'owaEndpoint' => 'http://owa.example.com/', 'appPassword' => self::TOKEN ] );
-		$plugin->initOwaSdk();
+		$plugin->initOwaClient();
 
-		$this->assertTrue( $plugin->owaSdk->createSites()->getSetting( 'allow_insecure_app_password' ) );
+		$this->assertTrue( $plugin->owaClient->getSetting( 'allow_insecure_app_password' ) );
 	}
 
 	public function testTheWebsiteIdListWorksWithTrackingOff(): void {
@@ -181,12 +181,12 @@ class OwaV2Test extends TestCase {
 		$plugin = $this->makePlugin();
 		$plugin->_init();
 
-		$this->assertInstanceOf( \OwaSdk\sdk::class, $plugin->owaSdk, 'The settings page can still list the Website IDs.' );
+		$this->assertInstanceOf( \owaWp\client::class, $plugin->owaClient, 'The settings page can still list the Website IDs.' );
 	}
 
 	public function testTheLegacyKeysAreNotEnoughIn2x(): void {
 
-		$this->assertFalse( $this->v2( [ 'apiKey' => 'legacy-key', 'authKey' => 'legacy-auth' ] )->isOwaSdkReady() );
+		$this->assertFalse( $this->v2( [ 'apiKey' => 'legacy-key', 'authKey' => 'legacy-auth' ] )->isOwaClientReady() );
 	}
 
 	public function testPickerLabelsCarryThePropertyName(): void {
@@ -200,10 +200,7 @@ class OwaV2Test extends TestCase {
 			public function getLastErrors(): array { return []; }
 		};
 
-		$plugin->owaSdk = new class( $client ) {
-			public function __construct( private object $client ) {}
-			public function createSites(): object { return $this->client; }
-		};
+		$plugin->owaClient = $client;
 
 		$this->assertSame( 'OWA-1 – https://photopress.io (PhotoPress)', $plugin->getSitesFromOwa()['OWA-1']['label'] );
 	}
@@ -230,10 +227,7 @@ class OwaV2Test extends TestCase {
 			public function getLastErrors(): array { return []; }
 		};
 
-		$plugin->owaSdk = new class( $client ) {
-			public function __construct( private object $client ) {}
-			public function createSites(): object { return $this->client; }
-		};
+		$plugin->owaClient = $client;
 
 		$this->assertSame( 'OWA-1 – https://wp.test', $plugin->getSitesFromOwa()['OWA-1']['label'] );
 	}

@@ -4,75 +4,8 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "5b653e0bfd323d270aff99c205181e20",
-    "packages": [
-        {
-            "name": "open-web-analytics/owa-php-sdk",
-            "version": "1.2.0",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/Open-Web-Analytics/owa-php-sdk.git",
-                "reference": "600cfb99eb7a2226bd3330f0e154de37e9a09ab0"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/Open-Web-Analytics/owa-php-sdk/zipball/600cfb99eb7a2226bd3330f0e154de37e9a09ab0",
-                "reference": "600cfb99eb7a2226bd3330f0e154de37e9a09ab0",
-                "shasum": ""
-            },
-            "require": {
-                "ext-iconv": "*",
-                "ext-json": "*",
-                "php": ">=8.2"
-            },
-            "require-dev": {
-                "phpstan/phpstan": "^2.1",
-                "phpunit/phpunit": "^10.5"
-            },
-            "suggest": {
-                "ext-curl": "Used for HTTP requests when available; PHP streams are used otherwise."
-            },
-            "type": "library",
-            "autoload": {
-                "psr-4": {
-                    "OwaSdk\\": "src/"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "GPL-2.0"
-            ],
-            "authors": [
-                {
-                    "name": "The OWA Team",
-                    "email": "hello@openwebanalytics.com"
-                }
-            ],
-            "description": "PHP SDK for Open Web Analytics: server-side event tracking and the REST API.",
-            "homepage": "https://www.openwebanalytics.com",
-            "keywords": [
-                "OWA",
-                "analytics",
-                "open-web-analytics",
-                "web-analytics"
-            ],
-            "support": {
-                "issues": "https://github.com/Open-Web-Analytics/owa-php-sdk/issues",
-                "source": "https://github.com/Open-Web-Analytics/owa-php-sdk/tree/1.2.0"
-            },
-            "funding": [
-                {
-                    "url": "https://paypal.me/openwebanalytics",
-                    "type": "custom"
-                },
-                {
-                    "url": "https://github.com/padams",
-                    "type": "github"
-                }
-            ],
-            "time": "2026-10-21T19:38:56+00:00"
-        }
-    ],
+    "content-hash": "7ac0ff7d2e736a69b065defd4c1198f4",
+    "packages": [],
     "packages-dev": [
         {
             "name": "antecedent/patchwork",

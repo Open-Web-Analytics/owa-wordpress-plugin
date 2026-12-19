@@ -266,10 +266,7 @@ class NetworkTest extends TestCase {
 			public function getLastErrors(): array { return []; }
 		};
 
-		$plugin->owaSdk = new class( $client ) {
-			public function __construct( private object $client ) {}
-			public function createSites(): object { return $this->client; }
-		};
+		$plugin->owaClient = $client;
 
 		return $plugin;
 	}
