@@ -5,8 +5,8 @@ Donate link: http://paypal.me/openwebanalytics
 Tags: web analytics, open web analytics, owa, traffic analysis, multisite
 License: GPLv2
 License URI: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
-Requires at least: 5.2
-Tested up to: 7.1
+Requires at least: 6.9
+Tested up to: 7.2
 Requires PHP: 8.2
 Stable tag: 2.5.1
 
@@ -81,6 +81,10 @@ Application passwords are sent only over https. To use an http OWA server, turn 
 5. A site choosing from the Observation Profiles that share its domain.
 
 == Changelog ==
+
+= Unreleased =
+
+* Requires WordPress 6.9 or later (was 5.2, which was never tested). Tested up to WordPress 7.2.
 
 = 2.5.1 =
 

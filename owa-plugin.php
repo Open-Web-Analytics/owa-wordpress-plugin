@@ -6,7 +6,7 @@ Plugin URI: http://www.openwebanalytics.com
 Description: This plugin enables Wordpress blog owners to use the Open Web Analytics Framework.
 Author: Peter Adams
 Version: 2.5.1
-Requires at least: 5.2
+Requires at least: 6.9
 Requires PHP: 8.2
 Author URI: http://www.openwebanalytics.com
 Text Domain: open-web-analytics

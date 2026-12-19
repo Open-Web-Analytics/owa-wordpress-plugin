@@ -141,14 +141,29 @@ jobs:
         cat "$RUNNER_TEMP/owa-server.log" || true
         find "$OWA_DIR/owa-data" -name '*.log' -exec tail -n 80 {} + || true
 
+  # The WordPress versions the browser tests run on: the release candidate
+  # while there is one, the latest release, the branch before it, and the
+  # major version before (tests/e2e/ci/versions.py).
+  wordpress-versions:
+    name: WordPress versions
+    runs-on: ubuntu-latest
+    outputs:
+      versions: ${{ steps.versions.outputs.versions }}
+    steps:
+    - uses: actions/checkout@v4
+    - id: versions
+      run: echo "versions=$( python3 -I tests/e2e/ci/versions.py )" >> "$GITHUB_OUTPUT"
+
   # The plugin in a real WordPress, driven in a browser: a single site, and a
   # subdomain multisite in network mode. Screenshots are uploaded as an artifact.
   wordpress:
-    name: WordPress ${{ matrix.mode }}
+    name: WordPress ${{ matrix.wp.version }} ${{ matrix.mode }}
+    needs: wordpress-versions
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
+        wp: ${{ fromJSON( needs.wordpress-versions.outputs.versions ) }}
         mode: [single, multisite]
     services:
       mysql:
@@ -184,7 +199,7 @@ jobs:
         WP="$RUNNER_TEMP/wordpress"
         echo "WP_DIR=$WP" >> "$GITHUB_ENV"
         mysql -h 127.0.0.1 -uroot -proot -e 'CREATE DATABASE wordpress'
-        wp core download --path="$WP" --quiet
+        wp core download --path="$WP" --version="${{ matrix.wp.version }}" --quiet
         wp config create --path="$WP" --dbname=wordpress --dbuser=root --dbpass=root --dbhost=127.0.0.1 --skip-check
         if [ "${{ matrix.mode }}" = multisite ]; then
           wp core multisite-install --path="$WP" --subdomains --url=http://wp.test --title="WP network" --admin_user=admin --admin_password=password --admin_email=admin@example.test --skip-email
@@ -221,7 +236,7 @@ jobs:
     - uses: actions/upload-artifact@v4
       if: always()
       with:
-        name: screenshots-${{ matrix.mode }}
+        name: screenshots-${{ matrix.mode }}-${{ matrix.wp.role }}
         path: |
           screenshots/
           test-results/
